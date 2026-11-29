@@ -1,12 +1,44 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { formatoNumero } from './core/nutricion'
 import { bmrMifflin, calcularMacros, calcularObjetivoKcal, PAL } from './core/objetivos'
 import { db, pedirAlmacenamientoPersistente } from './db/db'
+const Pruebas = lazy(() => import('./pruebas/Pruebas'))
 
 /**
- * Fase 0: pantalla de comprobación. Verifica en el iPhone que la app está instalada,
- * funciona sin conexión, guarda datos y calcula. Se sustituirá por "Hoy" en la fase 1.
+ * Fase 0: pantallas de comprobación técnica en el iPhone.
+ * Se sustituirán por "Hoy" en la fase 1.
  */
+export default function App() {
+  const [pestana, setPestana] = useState<'estado' | 'pruebas'>('estado')
+  return (
+    <main className="pantalla">
+      <header className="cabecera">
+        <img src="./pwa-192x192.png" alt="" />
+        <div>
+          <h1>Mi Nutrición</h1>
+          <p className="sub">Fase 0 · comprobaciones técnicas</p>
+        </div>
+      </header>
+      <nav className="pestanas">
+        <button className={pestana === 'estado' ? 'activa' : ''} onClick={() => setPestana('estado')}>
+          Estado
+        </button>
+        <button className={pestana === 'pruebas' ? 'activa' : ''} onClick={() => setPestana('pruebas')}>
+          Pruebas
+        </button>
+      </nav>
+      {pestana === 'estado' ? (
+        <Estado />
+      ) : (
+        <Suspense fallback={<p className="sub">Cargando pruebas…</p>}>
+          <Pruebas />
+        </Suspense>
+      )}
+      <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
+    </main>
+  )
+}
+
 function useEstado() {
   const [instalada] = useState(
     () =>
@@ -43,7 +75,7 @@ function Comprobacion({ ok, si, no }: { ok: boolean | null | undefined; si: stri
   return <span className={ok ? 'ok' : 'aviso'}>{ok ? `✓ ${si}` : `• ${no}`}</span>
 }
 
-export default function App() {
+function Estado() {
   const { instalada, enLinea, persistente, aperturas } = useEstado()
 
   // Ejemplo de cálculo (prueba del motor): hombre, 30 años, 180 cm, 80 kg, perder 0,5 %/semana.
@@ -59,15 +91,7 @@ export default function App() {
   const macros = calcularMacros({ kcal: obj.kcal, pesoKg: 80, alturaCm: 180, preset: 'equilibrado' })
 
   return (
-    <main className="pantalla">
-      <header className="cabecera">
-        <img src="./pwa-192x192.png" alt="" />
-        <div>
-          <h1>Mi Nutrición</h1>
-          <p className="sub">Fase 0 · comprobación de instalación</p>
-        </div>
-      </header>
-
+    <>
       <section className="tarjeta">
         <h2>Estado en este dispositivo</h2>
         <div className="fila">
@@ -108,8 +132,6 @@ export default function App() {
           </div>
         </div>
       </section>
-
-      <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
-    </main>
+    </>
   )
 }

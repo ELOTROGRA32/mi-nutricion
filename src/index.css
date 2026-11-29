@@ -121,3 +121,74 @@ h1 {
   font-size: 0.75rem;
   text-align: center;
 }
+
+.pestanas {
+  display: flex;
+  gap: 8px;
+  background: var(--tarjeta);
+  border-radius: 14px;
+  padding: 4px;
+}
+
+.pestanas button {
+  flex: 1;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+}
+
+.pestanas button.activa {
+  background: #2e2e2e;
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.boton {
+  width: 100%;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--acento);
+  color: #111;
+  font: inherit;
+  font-weight: 700;
+}
+
+.boton:disabled {
+  opacity: 0.5;
+}
+
+.enlace {
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font: inherit;
+}
+
+.campo,
+.texto {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 12px;
+  background: #161616;
+  color: var(--texto);
+  font: inherit;
+  font-size: 16px; /* evita el zoom automático de iOS */
+}
+
+.video {
+  width: 100%;
+  border-radius: 14px;
+  margin-top: 10px;
+  background: #000;
+}
+
+.resultado {
+  margin-top: 12px;
+}
