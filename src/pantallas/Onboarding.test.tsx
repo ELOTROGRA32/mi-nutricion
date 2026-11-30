@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, configure, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { leerPerfil, objetivoVigente } from '../db/perfil'
 import { ProveedorAvisos } from '../ui/componentes'
 import Onboarding from './Onboarding'
+
+// Con muchas pruebas en paralelo la búsqueda puede tardar más de 1 s.
+configure({ asyncUtilTimeout: 5000 })
 
 afterEach(() => cleanup())
 

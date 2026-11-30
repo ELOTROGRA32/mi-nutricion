@@ -46,6 +46,7 @@ const GRUPOS_SINONIMOS: string[][] = [
   ['yogur', 'yogurt', 'yoghurt'],
   ['huevo', 'huevos'],
   ['refresco', 'gaseosa'],
+  ['bebida', 'leche'], // bebidas vegetales: BEDCA las llama «leche de almendra», «leche de soja»…
   ['hervido', 'hervida', 'cocido', 'cocida'],
   ['plancha', 'parrilla'],
   ['frito', 'frita'],

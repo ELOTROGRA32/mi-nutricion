@@ -3,7 +3,7 @@ import { BarraInferior, HojaInferior, Tarjeta, useAvisos, type Seccion } from '.
 import { buscarAlimentos, buscarPorCodigo, cargarBaseAlimentos } from '../db/alimentos'
 import type { Alimento } from '../db/db'
 import { formatoNumero } from '../core/nutricion'
-import { crearDetector } from './escaner'
+import { crearDetector } from '../dispositivo/escaner'
 import { borrarEjemplos, crearEjemplo } from '../db/diario'
 import { aISO } from '../core/fechas'
 

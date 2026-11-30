@@ -154,3 +154,18 @@ export function formatoNumero(v: number, decimales = 0): string {
     maximumFractionDigits: decimales,
   });
 }
+
+/**
+ * Cantidad en la base de los datos del alimento (g si son por 100 g, ml si son por 100 ml) y en gramos (RN-01, RN-02).
+ */
+export function convertirCantidad(
+  base: '100g' | '100ml',
+  densidadGml: number | undefined,
+  cantidad: number,
+  unidad: 'g' | 'ml',
+): { gramos: number; enBase: number } {
+  const d = densidadGml ?? 1
+  const gramos = unidad === 'ml' ? mlAGramos(cantidad, d) : cantidad
+  const enBase = base === '100ml' ? (unidad === 'ml' ? cantidad : cantidad / d) : gramos
+  return { gramos, enBase }
+}

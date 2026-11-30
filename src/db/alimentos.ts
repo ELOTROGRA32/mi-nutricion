@@ -7,6 +7,7 @@
 import { buscar, crearIndice, normalizar, type ElementoIndice, type Resultado } from '../core/busqueda'
 import type { FuenteDatos, Nutrientes } from '../core/nutricion'
 import { bedcaAAlimento, type BedcaCrudo } from '../data/convertirBedca'
+import { validarEtiqueta, type DatosEtiqueta } from '../core/etiqueta'
 import { ahoraISO, db, type Alimento, type NutricionDB } from './db'
 
 const CLAVE_VERSION_BEDCA = 'base.bedca.version'
@@ -148,4 +149,34 @@ async function consultarOpenFoodFacts(codigo: string): Promise<ProductoOffApi | 
   if (!r.ok) return null
   const j = await r.json()
   return j.status === 1 && j.product ? (j.product as ProductoOffApi) : null
+}
+
+// ── Alimentos propios (ALI-05) ─────────────────────────────────────────────
+/** Guarda un alimento creado a partir de la etiqueta. Si trae código de barras, reemplaza al que tuviera ese código. */
+export async function crearAlimentoPropio(d: DatosEtiqueta, base: NutricionDB = db): Promise<Alimento> {
+  const { errores, nutrientes } = validarEtiqueta(d)
+  if (!nutrientes) throw new Error(`Datos no válidos: ${Object.keys(errores).join(', ')}`)
+  const t = ahoraISO()
+  const existente = d.codigoBarras ? await base.alimentos.where('codigoBarras').equals(d.codigoBarras).first() : undefined
+  const alimento: Alimento = {
+    id: existente?.fuente === 'propio' ? existente.id : `propio-${crypto.randomUUID()}`,
+    nombre: d.nombre.trim(),
+    nombreNormalizado: normalizar(d.nombre),
+    marca: d.marca?.trim() || undefined,
+    fuente: 'propio',
+    codigoBarras: d.codigoBarras || undefined,
+    base: d.base,
+    densidadGml: d.base === '100ml' ? (d.densidadGml ?? 1) : undefined,
+    nutrientes,
+    completitud: Object.keys(nutrientes).length,
+    creadoEn: existente?.creadoEn ?? t,
+    actualizadoEn: t,
+  }
+  await base.transaction('rw', base.alimentos, async () => {
+    // Un código de barras debe apuntar a un solo alimento: se oculta el anterior si era de otra fuente.
+    if (existente && existente.id !== alimento.id) await base.alimentos.update(existente.id, { oculto: true, codigoBarras: undefined })
+    await base.alimentos.put(alimento)
+  })
+  invalidarIndice()
+  return alimento
 }

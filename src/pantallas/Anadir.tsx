@@ -1,13 +1,18 @@
-/** Añadir (P-04) y ficha de alimento (P-05): buscar, elegir los gramos y añadir en serie (ALI-02, ALI-04). */
+/**
+ * Añadir (P-04), ficha de alimento (P-05), escáner (P-06) y crear alimento (P-11):
+ * buscar o escanear, elegir los gramos y añadir en serie (ALI-02, ALI-03, ALI-04, ALI-05).
+ */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { macrosEntrada } from '../core/dia'
 import { etiquetaFecha } from '../core/fechas'
-import { carbohidratosTotales, escalar, formatoNumero, mlAGramos, redondearGramos } from '../core/nutricion'
+import { carbohidratosTotales, formatoNumero, redondearGramos } from '../core/nutricion'
 import type { ComidaReparto } from '../core/objetivos'
 import { esLiquido, referenciasPara } from '../core/referencias'
 import { buscarAlimentos, cargarBaseAlimentos } from '../db/alimentos'
 import type { Alimento } from '../db/db'
-import { anadirEntrada, cantidadHabitual, eliminarEntrada } from '../db/diario'
+import { anadirEntrada, calcularCantidad, cantidadHabitual, eliminarEntrada } from '../db/diario'
+import CrearAlimento from './CrearAlimento'
+import Escaner from './Escaner'
 import { useAvisos } from '../ui/componentes'
 import { aNumero, Segmentado } from '../ui/formulario'
 
@@ -31,6 +36,8 @@ export default function Anadir({
   const [resultados, setResultados] = useState<Alimento[]>([])
   const [lista, setLista] = useState(false)
   const [ficha, setFicha] = useState<Alimento>()
+  const [modo, setModo] = useState<'buscar' | 'escanear'>('buscar')
+  const [crear, setCrear] = useState<{ codigo?: string; nombre?: string } | null>(null)
   const [anadidos, setAnadidos] = useState(0)
   const entrada = useRef<HTMLInputElement>(null)
 
@@ -48,6 +55,20 @@ export default function Anadir({
     }
   }, [q, lista])
 
+  if (crear) {
+    return (
+      <CrearAlimento
+        codigoBarras={crear.codigo}
+        nombreInicial={crear.nombre}
+        alCancelar={() => setCrear(null)}
+        alGuardar={(a) => {
+          setCrear(null)
+          setFicha(a)
+        }}
+      />
+    )
+  }
+
   if (ficha) {
     return (
       <FichaAlimento
@@ -62,6 +83,17 @@ export default function Anadir({
           setFicha(undefined)
           setAnadidos((n) => n + 1)
         }}
+      />
+    )
+  }
+
+  if (modo === 'escanear') {
+    return (
+      <Escaner
+        anadidos={anadidos}
+        alEncontrar={setFicha}
+        alNoEncontrar={(codigo) => setCrear({ codigo })}
+        alCerrar={() => setModo('buscar')}
       />
     )
   }
@@ -85,8 +117,23 @@ export default function Anadir({
         disabled={!lista}
         enterKeyHint="search"
       />
+      <div className="acciones-anadir">
+        <button className="chip" onClick={() => setModo('escanear')}>
+          📷 Escanear código
+        </button>
+        <button className="chip" onClick={() => setCrear({ nombre: q || undefined })}>
+          ＋ Crear alimento
+        </button>
+      </div>
       {anadidos > 0 && <p className="pie">{anadidos} añadido{anadidos > 1 ? 's' : ''} en esta sesión</p>}
-      {q && lista && resultados.length === 0 && <p className="sub">Sin resultados. Pronto podrás crear el alimento o registrarlo a mano (entrega 6).</p>}
+      {q && lista && resultados.length === 0 && (
+        <section className="tarjeta">
+          <p className="sub">No encuentro «{q}». Puedes crearlo con los datos de su etiqueta y quedará guardado.</p>
+          <button className="boton" onClick={() => setCrear({ nombre: q })}>
+            Crear «{q}»
+          </button>
+        </section>
+      )}
       <div className="resultados">
         {resultados.map((a) => (
           <button
@@ -129,7 +176,7 @@ function FichaAlimento({
   alAnadido: () => void
 }) {
   const { avisar } = useAvisos()
-  const liquido = esLiquido(alimento.nombre, alimento.grupo)
+  const liquido = alimento.base === '100ml' || esLiquido(alimento.nombre, alimento.grupo)
   const [unidad, setUnidad] = useState<'g' | 'ml'>(liquido ? 'ml' : 'g')
   const [texto, setTexto] = useState('')
   const refs = referenciasPara(alimento.nombre)
@@ -144,8 +191,7 @@ function FichaAlimento({
 
   const cantidad = aNumero(texto)
   const valida = cantidad !== undefined && cantidad > 0 && cantidad <= 5000
-  const gramos = valida ? (unidad === 'ml' ? mlAGramos(cantidad!, alimento.densidadGml ?? 1) : cantidad!) : 0
-  const n = useMemo(() => escalar(alimento.nutrientes, gramos), [alimento, gramos])
+  const n = useMemo(() => calcularCantidad(alimento, valida ? cantidad! : 0, unidad).nutrientes, [alimento, valida, cantidad, unidad])
   const m = macrosEntrada(n)
   const p100 = alimento.nutrientes
   const kcalMacros = p100.proteina * 4 + carbohidratosTotales(p100) * 4 + p100.grasa * 9 || 1
@@ -246,7 +292,7 @@ function FichaAlimento({
           <span style={{ width: `${pct.g}%`, background: '#ff9f6b' }} />
         </div>
         <p className="pie">
-          P {formatoNumero(pct.p)} % · C {formatoNumero(pct.c)} % · G {formatoNumero(pct.g)} % de las kcal · por 100 g: {formatoNumero(p100.kcal)} kcal
+          P {formatoNumero(pct.p)} % · C {formatoNumero(pct.c)} % · G {formatoNumero(pct.g)} % de las kcal · por {alimento.base === '100ml' ? '100 ml' : '100 g'}: {formatoNumero(p100.kcal)} kcal
         </p>
         <details className="detalles">
           <summary>Más nutrientes (por la cantidad elegida)</summary>

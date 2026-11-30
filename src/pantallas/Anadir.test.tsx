@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, configure, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { aISO } from '../core/fechas'
@@ -34,6 +34,9 @@ beforeAll(async () => {
   await cargarBaseAlimentos()
   await guardarPerfil(perfil, new Date('2020-01-01T12:00:00'))
 })
+// Con muchas pruebas en paralelo la búsqueda puede tardar más de 1 s.
+configure({ asyncUtilTimeout: 5000 })
+
 afterEach(async () => {
   cleanup()
   await db.entradas.clear()
@@ -125,5 +128,37 @@ describe('Borrar y editar en Hoy', () => {
     const [e] = await entradasDelDia(hoy)
     expect(e.gramos).toBe(200)
     expect(e.comidaId).toBe('comida')
+  })
+})
+
+describe('Crear un alimento que no existe (adelanto entrega 6)', () => {
+  it('sin resultados → crear con la etiqueta → ficha → añadir', async () => {
+    const u = userEvent.setup()
+    render(
+      <ProveedorAvisos>
+        <Anadir comidaInicial="desayuno" fecha={hoy} hoy={hoy} reparto={REPARTO_DEFECTO} alCerrar={() => {}} />
+      </ProveedorAvisos>,
+    )
+    await u.type(await screen.findByPlaceholderText('Buscar alimento…'), 'zumoqwerty')
+    await u.click(await screen.findByRole('button', { name: 'Crear «zumoqwerty»' }))
+    // Formulario con el nombre ya relleno
+    expect(screen.getByDisplayValue('zumoqwerty')).toBeInTheDocument()
+    await u.click(screen.getByRole('radio', { name: '100 ml' }))
+    const numero = (etiqueta: RegExp) => screen.getByLabelText(etiqueta) as HTMLInputElement
+    await u.type(numero(/Valor energético/), '45')
+    await u.type(numero(/^Grasas/), '0')
+    await u.type(numero(/^Hidratos de carbono/), '10,5')
+    await u.type(numero(/^Proteínas/), '0,5')
+    await u.click(screen.getByRole('button', { name: 'Guardar y elegir cantidad' }))
+    // Se abre la ficha del alimento nuevo, en ml
+    expect(await screen.findByRole('heading', { name: 'zumoqwerty' })).toBeInTheDocument()
+    const cantidad = screen.getByLabelText('Cantidad')
+    await u.clear(cantidad)
+    await u.type(cantidad, '200')
+    await u.click(screen.getByRole('button', { name: /^Añadir 200 ml a Desayuno/ }))
+    await screen.findByText(/Añadido a Desayuno · 90 kcal/)
+    const [e] = await entradasDelDia(hoy)
+    expect(e.unidad).toBe('ml')
+    expect(e.nutrientes.kcal).toBeCloseTo(90, 9)
   })
 })

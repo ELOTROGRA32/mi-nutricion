@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, configure, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { aISO } from '../core/fechas'
@@ -25,6 +25,9 @@ const perfil: Perfil = {
   preset: 'equilibrado',
   seguridad: { embarazo: false, lactancia: false, tca: false },
 }
+
+// Con muchas pruebas en paralelo la búsqueda puede tardar más de 1 s.
+configure({ asyncUtilTimeout: 5000 })
 
 afterEach(async () => {
   cleanup()

@@ -2,7 +2,7 @@
 import { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
 import { macrosEntrada } from '../core/dia'
-import { escalar, mlAGramos } from '../core/nutricion'
+import { convertirCantidad, escalar } from '../core/nutricion'
 import { ahoraISO, db, type Alimento, type Entrada, type NutricionDB } from './db'
 
 /** Ejecuta una consulta de Dexie y la repite automáticamente cuando cambian los datos. */
@@ -87,13 +87,15 @@ export interface DatosNuevaEntrada {
   origen: string
 }
 
-function gramosDe(alimento: Alimento, cantidad: number, unidad: 'g' | 'ml'): number {
-  return unidad === 'ml' ? mlAGramos(cantidad, alimento.densidadGml ?? 1) : cantidad
+/** Gramos y nutrientes de una cantidad, respetando si los datos son por 100 g o por 100 ml. */
+export function calcularCantidad(alimento: Alimento, cantidad: number, unidad: 'g' | 'ml') {
+  const { gramos, enBase } = convertirCantidad(alimento.base, alimento.densidadGml, cantidad, unidad)
+  return { gramos, nutrientes: escalar(alimento.nutrientes, enBase) }
 }
 
 /** Añade una entrada con copia de los nutrientes (RN-01, RN-03) y registra el uso (cantidad habitual, RN-43). */
 export async function anadirEntrada(d: DatosNuevaEntrada, base: NutricionDB = db): Promise<Entrada> {
-  const gramos = gramosDe(d.alimento, d.cantidad, d.unidad)
+  const { gramos, nutrientes } = calcularCantidad(d.alimento, d.cantidad, d.unidad)
   const t = ahoraISO()
   const orden = await base.entradas.where({ fecha: d.fecha, comidaId: d.comidaId }).count()
   const e: Entrada = {
@@ -106,7 +108,7 @@ export async function anadirEntrada(d: DatosNuevaEntrada, base: NutricionDB = db
     cantidad: d.cantidad,
     unidad: d.unidad,
     gramos,
-    nutrientes: escalar(d.alimento.nutrientes, gramos),
+    nutrientes,
     estado: 'comida',
     origen: d.origen,
     orden,
@@ -143,8 +145,7 @@ export async function actualizarEntrada(
   let nutrientes = e.nutrientes
   if (cambios.cantidad !== undefined && cambios.cantidad !== e.cantidad) {
     if (alimento) {
-      gramos = gramosDe(alimento, cantidad, e.unidad)
-      nutrientes = escalar(alimento.nutrientes, gramos)
+      ;({ gramos, nutrientes } = calcularCantidad(alimento, cantidad, e.unidad))
     } else {
       const f = cantidad / e.cantidad
       gramos = e.gramos * f

@@ -968,3 +968,32 @@ h1 {
   background: #3a1d1a;
   color: #ff8a80;
 }
+
+/* ── Escáner y crear alimento (adelanto de la entrega 6) ── */
+.acciones-anadir {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.escaner-visor {
+  position: relative;
+}
+
+.escaner-visor .video {
+  margin-top: 0;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.escaner-marco {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 32%;
+  bottom: 32%;
+  border: 3px solid var(--acento);
+  border-radius: 14px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
