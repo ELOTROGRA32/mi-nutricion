@@ -13,6 +13,7 @@ import type { Alimento } from '../db/db'
 import { anadirEntrada, calcularCantidad, cantidadHabitual, eliminarEntrada } from '../db/diario'
 import CrearAlimento from './CrearAlimento'
 import Escaner from './Escaner'
+import { HojaRegistroRapido } from './AccionesDiario'
 import { useAvisos } from '../ui/componentes'
 import { aNumero, Segmentado } from '../ui/formulario'
 
@@ -38,6 +39,7 @@ export default function Anadir({
   const [ficha, setFicha] = useState<Alimento>()
   const [modo, setModo] = useState<'buscar' | 'escanear'>('buscar')
   const [crear, setCrear] = useState<{ codigo?: string; nombre?: string } | null>(null)
+  const [rapido, setRapido] = useState(false)
   const [anadidos, setAnadidos] = useState(0)
   const entrada = useRef<HTMLInputElement>(null)
 
@@ -124,7 +126,18 @@ export default function Anadir({
         <button className="chip" onClick={() => setCrear({ nombre: q || undefined })}>
           ＋ Crear alimento
         </button>
+        <button className="chip" onClick={() => setRapido(true)}>
+          ✎ Registro rápido
+        </button>
       </div>
+      <HojaRegistroRapido
+        abierta={rapido}
+        destino={{ fecha, comidaId }}
+        nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId}
+        alCerrar={() => {
+          setRapido(false)
+        }}
+      />
       {anadidos > 0 && <p className="pie">{anadidos} añadido{anadidos > 1 ? 's' : ''} en esta sesión</p>}
       {q && lista && resultados.length === 0 && (
         <section className="tarjeta">

@@ -997,3 +997,103 @@ h1 {
   box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
+
+/* ── Edición del diario (entrega 5) ── */
+.resumen-dia {
+  position: relative;
+}
+
+.menu-puntos {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  border: 0;
+  background: none;
+  color: var(--texto-2);
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 4px 8px;
+}
+
+.comida-botones {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.menu-puntos-comida {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--texto-2);
+  font-size: 1.3rem;
+}
+
+.entrada-contenedor.seleccionada .entrada {
+  background: #2a2510;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--texto-2);
+  margin-right: 8px;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.marca.si {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: #111;
+}
+
+.entrada-fila .entrada-nombre {
+  flex: 1;
+}
+
+.barra-seleccion {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  width: calc(100% - 24px);
+  max-width: 496px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #2a2a2a;
+  border: 1px solid var(--borde);
+  border-radius: 16px;
+  padding: 12px 14px;
+  z-index: 45;
+  font-size: 0.9rem;
+}
+
+.barra-seleccion .enlace:disabled {
+  opacity: 0.4;
+}
+
+.enlace.peligro {
+  color: #ff8a80;
+}
+
+.atajos-fecha {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.chip.activo {
+  border-color: var(--acento);
+  background: #2a2510;
+}

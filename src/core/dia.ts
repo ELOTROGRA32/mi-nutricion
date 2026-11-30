@@ -9,6 +9,7 @@ import { comidasTerminadas, objetivosAjustados, type ConfigReasignacion } from '
 
 /** Lo mínimo de una entrada que necesita el resumen. */
 export interface EntradaResumen {
+  tipo?: 'alimento' | 'manual' | 'ia'
   id: string
   comidaId: string
   nombre: string

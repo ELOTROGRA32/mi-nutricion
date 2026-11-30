@@ -10,6 +10,7 @@ import { historialObjetivos, leerReasignacion, leerReparto } from '../db/perfil'
 import type { Objetivo } from '../db/db'
 import { HojaInferior } from '../ui/componentes'
 import { FilaEntrada, HojaEditarEntrada } from './EntradaDiario'
+import { BarraSeleccion, HojaMenuComida, HojaMenuDia } from './AccionesDiario'
 
 function useAhora() {
   const [ahora, setAhora] = useState(() => new Date())
@@ -31,11 +32,17 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
   const [fecha, setFecha] = useState(hoy)
   const [calendario, setCalendario] = useState(false)
   const [editando, setEditando] = useState<EntradaResumen | null>(null)
+  const [menuComida, setMenuComida] = useState<string | null>(null)
+  const [menuDia, setMenuDia] = useState(false)
+  const [seleccion, setSeleccion] = useState<{ comidaId: string; ids: string[] } | null>(null)
+  const alternar = (id: string) =>
+    setSeleccion((s) => (s ? { ...s, ids: s.ids.includes(id) ? s.ids.filter((x) => x !== id) : [...s.ids, id] } : s))
 
   const historial = useConsulta(() => historialObjetivos(), [])
   const reparto = useConsulta(() => leerReparto(), [])
   const reasignacion = useConsulta(() => leerReasignacion(), [])
   const entradas = useConsulta(() => entradasDelDia(fecha), [fecha])
+  useEffect(() => setSeleccion(null), [fecha])
   const semana = semanaDe(fecha)
   const puntos = useConsulta(() => kcalPorDia(semana[0], semana[6]), [semana[0]])
 
@@ -99,6 +106,9 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
       ) : (
         <>
           <section className="tarjeta resumen-dia">
+            <button className="menu-puntos" onClick={() => setMenuDia(true)} aria-label="Opciones del día">
+              ⋯
+            </button>
             <div className="resumen-kcal">
               <div>
                 <div className="grande">{formatoNumero(resumen.consumido.kcal)}</div>
@@ -127,12 +137,46 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
           </section>
 
           {resumen.comidas.map((c) => (
-            <TarjetaComida key={c.id} c={c} alAnadir={() => alAnadir(c.id, fecha)} alEditar={setEditando} />
+            <TarjetaComida
+              key={c.id}
+              c={c}
+              alAnadir={() => alAnadir(c.id, fecha)}
+              alEditar={setEditando}
+              alMenu={() => setMenuComida(c.id)}
+              seleccion={seleccion}
+              alAlternar={alternar}
+              alEmpezarSeleccion={(id) => setSeleccion({ comidaId: c.id, ids: [id] })}
+            />
           ))}
         </>
       )}
 
       {reparto && <HojaEditarEntrada e={editando} reparto={reparto} alCerrar={() => setEditando(null)} />}
+      {reparto && resumen && (
+        <HojaMenuComida
+          comida={(() => {
+            const c = resumen.comidas.find((x) => x.id === menuComida)
+            return c ? { id: c.id, nombre: c.nombre, numEntradas: c.entradas.filter((e) => e.estado === 'comida').length } : null
+          })()}
+          fecha={fecha}
+          hoy={hoy}
+          reparto={reparto}
+          alCerrar={() => setMenuComida(null)}
+          alSeleccionar={(comidaId) => setSeleccion({ comidaId, ids: [] })}
+        />
+      )}
+      {resumen && (
+        <HojaMenuDia
+          abierta={menuDia}
+          fecha={fecha}
+          hoy={hoy}
+          numEntradas={resumen.comidas.reduce((n, c) => n + c.entradas.filter((e) => e.estado === 'comida').length, 0)}
+          alCerrar={() => setMenuDia(false)}
+        />
+      )}
+      {seleccion && reparto && (
+        <BarraSeleccion ids={seleccion.ids} fecha={fecha} hoy={hoy} reparto={reparto} comidaInicial={seleccion.comidaId} alTerminar={() => setSeleccion(null)} />
+      )}
 
       <Calendario
         abierto={calendario}
@@ -194,7 +238,24 @@ function BarraMacro({ nombre, c, o }: { nombre: string; c: number; o: number }) 
   )
 }
 
-function TarjetaComida({ c, alAnadir, alEditar }: { c: ComidaDelDia; alAnadir: () => void; alEditar: (e: EntradaResumen) => void }) {
+function TarjetaComida({
+  c,
+  alAnadir,
+  alEditar,
+  alMenu,
+  seleccion,
+  alAlternar,
+  alEmpezarSeleccion,
+}: {
+  c: ComidaDelDia
+  alAnadir: () => void
+  alEditar: (e: EntradaResumen) => void
+  alMenu: () => void
+  seleccion: { comidaId: string; ids: string[] } | null
+  alAlternar: (id: string) => void
+  alEmpezarSeleccion: (id: string) => void
+}) {
+  const seleccionando = seleccion !== null
   return (
     <section className={`tarjeta comida ${c.terminada ? 'terminada' : ''}`}>
       <div className="comida-cabecera">
@@ -211,12 +272,24 @@ function TarjetaComida({ c, alAnadir, alEditar }: { c: ComidaDelDia; alAnadir: (
           )}
           {c.terminada && <div className="comida-ajuste">Terminada{c.entradas.length === 0 ? ' · sin registros' : ''}</div>}
         </div>
-        <button className="comida-anadir" onClick={alAnadir} aria-label={`Añadir a ${c.nombre}`}>
-          ＋
-        </button>
+        <div className="comida-botones">
+          <button className="menu-puntos-comida" onClick={alMenu} aria-label={`Opciones de ${c.nombre}`}>
+            ⋯
+          </button>
+          <button className="comida-anadir" onClick={alAnadir} aria-label={`Añadir a ${c.nombre}`}>
+            ＋
+          </button>
+        </div>
       </div>
       {c.entradas.map((e) => (
-        <FilaEntrada key={e.id} e={e} alTocar={() => alEditar(e)} />
+        <FilaEntrada
+          key={e.id}
+          e={e}
+          seleccionando={seleccionando}
+          seleccionada={seleccion?.ids.includes(e.id) ?? false}
+          alTocar={() => (seleccionando ? alAlternar(e.id) : alEditar(e))}
+          alMantener={() => alEmpezarSeleccion(e.id)}
+        />
       ))}
     </section>
   )
