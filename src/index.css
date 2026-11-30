@@ -1156,3 +1156,38 @@ h1 {
 .favorito.si {
   color: #ff6b81;
 }
+
+/* ── Registro por texto (entrega 8) ── */
+.propuesta-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.propuesta-original {
+  flex: 1;
+}
+
+.propuesta-buscar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.propuesta-buscar .campo {
+  flex: 1;
+}
+
+.propuesta-cantidad {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+select.campo {
+  width: 100%;
+}

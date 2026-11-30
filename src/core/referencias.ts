@@ -26,6 +26,7 @@ const REGLAS: { claves: string[]; excluir?: string[]; refs: Referencia[] }[] = [
   { claves: ['avena', 'cereales'], refs: [{ etiqueta: '1 ración', gramos: 40 }] },
   { claves: ['nuez', 'almendra', 'avellana', 'cacahuete', 'pistacho'], refs: [{ etiqueta: '1 puñado', gramos: 25 }] },
   { claves: ['jamon'], refs: [{ etiqueta: '1 loncha', gramos: 15 }] },
+  { claves: ['atun', 'sardina', 'caballa', 'bonito', 'mejillon'], excluir: ['crudo', 'plancha', 'horno'], refs: [{ etiqueta: '1 lata pequeña (escurrida)', gramos: 60 }] },
   { claves: ['patata'], refs: [{ etiqueta: '1 mediana', gramos: 170 }] },
   { claves: ['tomate'], excluir: ['frito', 'triturado', 'pure', 'zumo'], refs: [{ etiqueta: '1 mediano', gramos: 120 }] },
 ]

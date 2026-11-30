@@ -15,6 +15,7 @@ import CrearAlimento from './CrearAlimento'
 import Escaner from './Escaner'
 import { HojaRegistroRapido } from './AccionesDiario'
 import PanelHabitual from './Habitual'
+import RegistroTexto from './RegistroTexto'
 import { alternarFavorito, esFavorito } from '../db/habitual'
 import { useAvisos } from '../ui/componentes'
 import { aNumero, Segmentado } from '../ui/formulario'
@@ -39,7 +40,7 @@ export default function Anadir({
   const [resultados, setResultados] = useState<Alimento[]>([])
   const [lista, setLista] = useState(false)
   const [ficha, setFicha] = useState<Alimento>()
-  const [modo, setModo] = useState<'buscar' | 'escanear'>('buscar')
+  const [modo, setModo] = useState<'buscar' | 'escanear' | 'texto'>('buscar')
   const [crear, setCrear] = useState<{ codigo?: string; nombre?: string } | null>(null)
   const [rapido, setRapido] = useState(false)
   const [anadidos, setAnadidos] = useState(0)
@@ -91,6 +92,19 @@ export default function Anadir({
     )
   }
 
+  if (modo === 'texto') {
+    return (
+      <RegistroTexto
+        comidaInicial={comidaId}
+        fecha={fecha}
+        hoy={hoy}
+        reparto={reparto}
+        alCerrar={() => setModo('buscar')}
+        alAnadido={(n) => setAnadidos((x) => x + n)}
+      />
+    )
+  }
+
   if (modo === 'escanear') {
     return (
       <Escaner
@@ -122,6 +136,9 @@ export default function Anadir({
         enterKeyHint="search"
       />
       <div className="acciones-anadir">
+        <button className="chip" onClick={() => setModo('texto')}>
+          🎙 Dictar o escribir
+        </button>
         <button className="chip" onClick={() => setModo('escanear')}>
           📷 Escanear código
         </button>
