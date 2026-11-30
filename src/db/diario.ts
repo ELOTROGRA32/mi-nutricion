@@ -2,6 +2,7 @@
 import { liveQuery } from 'dexie'
 import { useEffect, useState } from 'react'
 import { macrosEntrada } from '../core/dia'
+import { sumarDias } from '../core/fechas'
 import { convertirCantidad, escalar } from '../core/nutricion'
 import { ahoraISO, db, type Alimento, type Entrada, type NutricionDB } from './db'
 
@@ -166,4 +167,149 @@ export async function cantidadHabitual(alimentoId: string, comidaId?: string, ba
   const o = [...lista].sort((a, b) => a - b)
   const m = Math.floor(o.length / 2)
   return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2
+}
+
+// ── Entrega 5: duplicar, copiar, mover, vaciar, pegar día ──────────────────
+export interface Destino {
+  fecha: string
+  comidaId: string
+}
+
+async function siguienteOrden(d: Destino, base: NutricionDB): Promise<number> {
+  return base.entradas.where({ fecha: d.fecha, comidaId: d.comidaId }).count()
+}
+
+/** Copia entradas a otro día/comida (copia de nutrientes; nuevas ids). Devuelve las ids nuevas. */
+export async function copiarEntradas(ids: string[], destino: Destino | ((e: Entrada) => Destino), origen = 'copia', base: NutricionDB = db): Promise<string[]> {
+  const t = ahoraISO()
+  const nuevas: string[] = []
+  await base.transaction('rw', base.entradas, async () => {
+    const lista = (await base.entradas.bulkGet(ids)).filter((e): e is Entrada => !!e && !e.borradoEn)
+    for (const e of lista) {
+      const d = typeof destino === 'function' ? destino(e) : destino
+      const id = crypto.randomUUID()
+      await base.entradas.add({ ...e, id, fecha: d.fecha, comidaId: d.comidaId, estado: 'comida', origen, orden: await siguienteOrden(d, base), creadoEn: t, actualizadoEn: t, borradoEn: undefined })
+      nuevas.push(id)
+    }
+  })
+  return nuevas
+}
+
+export async function duplicarEntrada(id: string, base: NutricionDB = db): Promise<string | undefined> {
+  const e = await base.entradas.get(id)
+  if (!e) return undefined
+  const [nueva] = await copiarEntradas([id], { fecha: e.fecha, comidaId: e.comidaId }, 'duplicado', base)
+  return nueva
+}
+
+/** Mueve entradas; devuelve sus posiciones anteriores para poder deshacer. */
+export async function moverEntradas(ids: string[], destino: Destino, base: NutricionDB = db): Promise<{ id: string; fecha: string; comidaId: string }[]> {
+  const previas: { id: string; fecha: string; comidaId: string }[] = []
+  await base.transaction('rw', base.entradas, async () => {
+    for (const id of ids) {
+      const e = await base.entradas.get(id)
+      if (!e) continue
+      previas.push({ id, fecha: e.fecha, comidaId: e.comidaId })
+      await base.entradas.update(id, { fecha: destino.fecha, comidaId: destino.comidaId, orden: await siguienteOrden(destino, base), actualizadoEn: ahoraISO() })
+    }
+  })
+  return previas
+}
+
+export async function devolverEntradas(previas: { id: string; fecha: string; comidaId: string }[], base: NutricionDB = db): Promise<void> {
+  await base.transaction('rw', base.entradas, async () => {
+    for (const p of previas) await base.entradas.update(p.id, { fecha: p.fecha, comidaId: p.comidaId })
+  })
+}
+
+export async function eliminarEntradas(ids: string[], base: NutricionDB = db): Promise<void> {
+  const t = ahoraISO()
+  await base.transaction('rw', base.entradas, async () => {
+    for (const id of ids) await base.entradas.update(id, { borradoEn: t })
+  })
+}
+
+export async function restaurarEntradas(ids: string[], base: NutricionDB = db): Promise<void> {
+  await base.transaction('rw', base.entradas, async () => {
+    for (const id of ids) await base.entradas.update(id, { borradoEn: undefined })
+  })
+}
+
+/** Ids de las entradas (comidas, no planificadas) de un día o de una comida de ese día. */
+export async function idsDe(fecha: string, comidaId?: string, base: NutricionDB = db): Promise<string[]> {
+  return (await entradasDelDia(fecha, base)).filter((e) => e.estado === 'comida' && (!comidaId || e.comidaId === comidaId)).map((e) => e.id)
+}
+
+/** «Repetir de ayer»: copia la misma comida del día anterior. Devuelve las ids nuevas (vacío si ayer no había nada). */
+export async function repetirComidaDeAyer(fecha: string, comidaId: string, base: NutricionDB = db): Promise<string[]> {
+  const ayer = sumarDias(fecha, -1)
+  const ids = await idsDe(ayer, comidaId, base)
+  return copiarEntradas(ids, { fecha, comidaId }, 'repetir', base)
+}
+
+/** Pegar un día sobre otro: añadir o sustituir. Devuelve lo necesario para deshacer. */
+export async function pegarDia(origen: string, destino: string, modo: 'anadir' | 'sustituir', base: NutricionDB = db): Promise<{ nuevas: string[]; borradas: string[] }> {
+  const borradas = modo === 'sustituir' ? await idsDe(destino, undefined, base) : []
+  if (borradas.length) await eliminarEntradas(borradas, base)
+  const nuevas = await copiarEntradas(await idsDe(origen, undefined, base), (e) => ({ fecha: destino, comidaId: e.comidaId }), 'copia', base)
+  return { nuevas, borradas }
+}
+
+// ── Portapapeles de día (persistente) ──
+const CLAVE_PORTAPAPELES = 'portapapeles.dia'
+export async function copiarDiaAlPortapapeles(fecha: string, base: NutricionDB = db): Promise<number> {
+  const n = (await idsDe(fecha, undefined, base)).length
+  await base.ajustes.put({ clave: CLAVE_PORTAPAPELES, valor: fecha })
+  return n
+}
+export async function leerPortapapeles(base: NutricionDB = db): Promise<string | undefined> {
+  return (await base.ajustes.get(CLAVE_PORTAPAPELES))?.valor as string | undefined
+}
+
+// ── Registro rápido (ALI-07) ──
+export interface DatosManual {
+  nombre?: string
+  kcal?: number
+  proteina?: number
+  carbohidratos?: number
+  grasa?: number
+  fibra?: number
+}
+
+/** kcal a partir de los macros si faltan (RN-07). Devuelve undefined si no hay ni kcal ni macros. */
+export function kcalManual(d: DatosManual): number | undefined {
+  if (d.kcal !== undefined) return d.kcal
+  if (d.proteina === undefined && d.carbohidratos === undefined && d.grasa === undefined) return undefined
+  return (d.proteina ?? 0) * 4 + (d.carbohidratos ?? 0) * 4 + (d.grasa ?? 0) * 9 + (d.fibra ?? 0) * 2
+}
+
+export async function anadirManual(d: DatosManual, destino: Destino, base: NutricionDB = db): Promise<Entrada> {
+  const kcal = kcalManual(d)
+  if (kcal === undefined || kcal < 0) throw new Error('Indica las kcal o algún macro')
+  const t = ahoraISO()
+  const e: Entrada = {
+    id: crypto.randomUUID(),
+    fecha: destino.fecha,
+    comidaId: destino.comidaId,
+    tipo: 'manual',
+    nombre: d.nombre?.trim() || 'Registro rápido',
+    cantidad: 1,
+    unidad: 'g',
+    gramos: 0,
+    nutrientes: {
+      kcal,
+      proteina: d.proteina ?? 0,
+      grasa: d.grasa ?? 0,
+      // En el registro rápido el usuario da carbohidratos totales: se guardan como disponibles + fibra.
+      carbohidratosDisponibles: Math.max(0, (d.carbohidratos ?? 0) - (d.fibra ?? 0)),
+      ...(d.fibra !== undefined ? { fibra: d.fibra } : {}),
+    },
+    estado: 'comida',
+    origen: 'manual',
+    orden: await siguienteOrden(destino, base),
+    creadoEn: t,
+    actualizadoEn: t,
+  }
+  await base.entradas.add(e)
+  return e
 }
