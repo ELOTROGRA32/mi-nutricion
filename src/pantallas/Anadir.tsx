@@ -178,14 +178,24 @@ function FichaAlimento({
   const { avisar } = useAvisos()
   const liquido = alimento.base === '100ml' || esLiquido(alimento.nombre, alimento.grupo)
   const [unidad, setUnidad] = useState<'g' | 'ml'>(liquido ? 'ml' : 'g')
-  const [texto, setTexto] = useState('')
   const refs = referenciasPara(alimento.nombre)
+  // Propuesta inmediata (referencia o 100); la cantidad habitual la sustituye al llegar,
+  // pero solo si el usuario todavía no ha tocado la cantidad (evita mezclar "250" + "200").
+  const [texto, setTextoInterno] = useState(() => String(refs[0]?.gramos ?? 100))
+  const editado = useRef(false)
+  const setTexto = (v: string) => {
+    editado.current = true
+    setTextoInterno(v)
+  }
 
   useEffect(() => {
+    let vigente = true
     cantidadHabitual(alimento.id, comidaId).then((h) => {
-      const inicial = h ?? refs[0]?.gramos ?? 100
-      setTexto(String(redondearGramos(inicial)).replace('.', ','))
+      if (vigente && h !== undefined && !editado.current) setTextoInterno(String(redondearGramos(h)).replace('.', ','))
     })
+    return () => {
+      vigente = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alimento.id])
 
