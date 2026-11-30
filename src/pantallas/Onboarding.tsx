@@ -8,6 +8,7 @@ import type { ModoEntreno, PresetMacros, Sexo, TipoObjetivo } from '../core/obje
 import { calcularObjetivo, OPCIONES_ACTIVIDAD, validarPerfil, type Perfil } from '../core/plan'
 import { guardarPerfil } from '../db/perfil'
 import { Campo, CampoNumero, Casilla, OpcionesTarjeta, Segmentado } from '../ui/formulario'
+import { RestaurarCopia } from './Ajustes'
 import ObjetivoExplicado from './ObjetivoExplicado'
 
 const PASOS = ['Tus datos', 'Actividad', 'Objetivo', 'Seguridad', 'Resultado'] as const
@@ -74,6 +75,10 @@ export default function Onboarding({
           <button className="boton" onClick={() => setPaso(0)}>
             Empezar
           </button>
+        </section>
+        <section className="tarjeta">
+          <p className="sub">¿Vienes de otro móvil o reinstalaste la app?</p>
+          <RestaurarCopia texto="Restaurar una copia de seguridad" alImportado={() => window.location.reload()} />
         </section>
       </main>
     )

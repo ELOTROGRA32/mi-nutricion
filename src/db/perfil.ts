@@ -1,7 +1,7 @@
 /**
  * Perfil del usuario y versiones del objetivo (CONF-01, NUT-04, RN-14).
  */
-import { REPARTO_DEFECTO, type ComidaReparto } from '../core/objetivos'
+import { REPARTO_DEFECTO, validarReparto, type ComidaReparto } from '../core/objetivos'
 import { calcularObjetivo, type ObjetivoCalculado, type Perfil } from '../core/plan'
 import { REASIGNACION_DEFECTO, type ConfigReasignacion } from '../core/reasignacion'
 import { ahoraISO, db, type NutricionDB, type Objetivo } from './db'
@@ -104,4 +104,16 @@ export async function leerReasignacion(base: NutricionDB = db): Promise<ConfigRe
 
 export async function guardarReasignacion(config: ConfigReasignacion, base: NutricionDB = db): Promise<void> {
   await base.ajustes.put({ clave: CLAVE_REASIGNACION, valor: config })
+}
+
+/** Guarda el reparto de comidas (nombres, orden y %). Debe sumar 100 %. */
+export async function guardarReparto(reparto: ComidaReparto[], base: NutricionDB = db): Promise<void> {
+  if (!validarReparto(reparto)) throw new Error('El reparto debe sumar 100 %')
+  if (reparto.some((c) => !c.nombre.trim())) throw new Error('Todas las comidas necesitan nombre')
+  await base.ajustes.put({ clave: CLAVE_REPARTO, valor: reparto.map((c) => ({ ...c, nombre: c.nombre.trim() })) })
+}
+
+/** ¿Hay alimentos registrados en esa comida (cualquier día)? Si los hay, no se puede quitar. */
+export async function comidaTieneEntradas(comidaId: string, base: NutricionDB = db): Promise<boolean> {
+  return (await base.entradas.filter((e) => e.comidaId === comidaId && !e.borradoEn).count()) > 0
 }

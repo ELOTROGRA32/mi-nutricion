@@ -1379,3 +1379,38 @@ select.campo {
 .grafica-peso .barra-dia.en-curso {
   opacity: 0.4;
 }
+
+/* ── Ajustes (entrega 10) ── */
+.fila-comida {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.fila-comida > .campo {
+  flex: 1;
+  min-width: 0;
+}
+
+.fila-comida .porcentaje {
+  width: 78px;
+  flex-shrink: 0;
+}
+
+.fila-comida .paso {
+  flex-shrink: 0;
+  width: 34px;
+  padding: 0;
+}
+
+.fila-comida .paso:disabled {
+  opacity: 0.3;
+}
+
+.tarjeta-interior {
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 10px;
+}

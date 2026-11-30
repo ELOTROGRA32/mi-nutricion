@@ -6,6 +6,7 @@ import { leerPerfil, leerReparto } from './db/perfil'
 import { useConsulta } from './db/diario'
 import { aISO, minutosDelDia } from './core/fechas'
 import { comidaPorHora } from './core/reasignacion'
+import Ajustes from './pantallas/Ajustes'
 import Anadir from './pantallas/Anadir'
 import Hoy from './pantallas/Hoy'
 import MiObjetivo from './pantallas/MiObjetivo'
@@ -35,7 +36,7 @@ export default function App() {
   return <ProveedorAvisos>{perfil === null ? <Onboarding alTerminar={setPerfil} /> : <Principal perfil={perfil} alCambiarPerfil={setPerfil} />}</ProveedorAvisos>
 }
 
-type Vista = { tipo: 'seccion' } | { tipo: 'perfil' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
+type Vista = { tipo: 'seccion' } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
 
 function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfil: (p: Perfil) => void }) {
   const [seccion, setSeccion] = useState<Seccion>('hoy')
@@ -58,9 +59,10 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
           <button className="enlace" onClick={volver}>
             ‹ Volver
           </button>
-          <span className="sub">{vista.tipo === 'perfil' ? 'Perfil y objetivo' : vista.tipo === 'estado' ? 'Estado del dispositivo' : 'Pruebas técnicas'}</span>
+          <span className="sub">{vista.tipo === 'perfil' ? 'Perfil y objetivo' : vista.tipo === 'ajustes' ? 'Comidas y copia de seguridad' : vista.tipo === 'estado' ? 'Estado del dispositivo' : 'Pruebas técnicas'}</span>
         </header>
         {vista.tipo === 'perfil' && <MiObjetivo perfil={perfil} alCambiarPerfil={alCambiarPerfil} />}
+        {vista.tipo === 'ajustes' && <Ajustes alCambiarDatos={() => window.location.reload()} />}
         {vista.tipo === 'estado' && <Estado />}
         {vista.tipo === 'pruebas' && (
           <Suspense fallback={<p className="sub">Cargando…</p>}>
@@ -89,6 +91,9 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
             <h2>Accesos</h2>
             <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'perfil' })}>
               Perfil y objetivo
+            </button>
+            <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'ajustes' })}>
+              Comidas y copia de seguridad
             </button>
             <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'estado' })}>
               Estado del dispositivo
