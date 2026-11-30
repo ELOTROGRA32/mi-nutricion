@@ -14,6 +14,8 @@ import { anadirEntrada, calcularCantidad, cantidadHabitual, eliminarEntrada } fr
 import CrearAlimento from './CrearAlimento'
 import Escaner from './Escaner'
 import { HojaRegistroRapido } from './AccionesDiario'
+import PanelHabitual from './Habitual'
+import { alternarFavorito, esFavorito } from '../db/habitual'
 import { useAvisos } from '../ui/componentes'
 import { aNumero, Segmentado } from '../ui/formulario'
 
@@ -147,8 +149,16 @@ export default function Anadir({
           </button>
         </section>
       )}
+      {!q.trim() && lista && (
+        <PanelHabitual
+          destino={{ fecha, comidaId }}
+          nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId}
+          alAbrir={setFicha}
+          alAnadido={() => setAnadidos((n) => n + 1)}
+        />
+      )}
       <div className="resultados">
-        {resultados.map((a) => (
+        {q.trim() !== '' && resultados.map((a) => (
           <button
             key={a.id}
             className="resultado"
@@ -212,6 +222,11 @@ function FichaAlimento({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alimento.id])
 
+  const [favorito, setFavorito] = useState(false)
+  useEffect(() => {
+    esFavorito(alimento.id).then(setFavorito)
+  }, [alimento.id])
+
   const cantidad = aNumero(texto)
   const valida = cantidad !== undefined && cantidad > 0 && cantidad <= 5000
   const n = useMemo(() => calcularCantidad(alimento, valida ? cantidad! : 0, unidad).nutrientes, [alimento, valida, cantidad, unidad])
@@ -242,6 +257,19 @@ function FichaAlimento({
           ‹ Resultados
         </button>
         <span className="sub">{etiquetaFecha(fecha, hoy)}</span>
+        <button
+          className={`favorito ${favorito ? 'si' : ''}`}
+          aria-pressed={favorito}
+          aria-label={favorito ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+          onClick={async () => {
+            const c = valida ? cantidad! : 100
+            const marcado = await alternarFavorito(alimento, c, unidad)
+            setFavorito(marcado)
+            avisar(marcado ? `Favorito con ${formatoNumero(redondearGramos(c))} ${unidad}` : 'Quitado de favoritos')
+          }}
+        >
+          {favorito ? '♥' : '♡'}
+        </button>
       </header>
 
       <section className="tarjeta">

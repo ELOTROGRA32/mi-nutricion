@@ -1097,3 +1097,62 @@ h1 {
   border-color: var(--acento);
   background: #2a2510;
 }
+
+/* ── Lo habitual (entrega 7) ── */
+.panel-habitual {
+  margin-top: 12px;
+}
+
+.panel-habitual-editar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.seccion-titulo {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--texto-2);
+  margin: 14px 0 4px;
+}
+
+.fila-habitual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--borde);
+  padding: 8px 0;
+}
+
+.fila-habitual-nombre {
+  flex: 1;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  padding: 4px 0;
+}
+
+.chip.anadir-rapido {
+  flex-shrink: 0;
+  border-color: var(--acento);
+}
+
+.chip.peligro {
+  flex-shrink: 0;
+  color: #ff8a80;
+}
+
+.favorito {
+  border: 0;
+  background: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--texto-2);
+  padding: 4px 8px;
+}
+
+.favorito.si {
+  color: #ff6b81;
+}

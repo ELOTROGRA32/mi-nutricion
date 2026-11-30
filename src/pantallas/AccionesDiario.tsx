@@ -18,6 +18,7 @@ import {
   restaurarEntradas,
   type Destino,
 } from '../db/diario'
+import { eliminarHabitual, guardarComidaHabitual } from '../db/habitual'
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { Campo, CampoNumero, Segmentado } from '../ui/formulario'
 
@@ -93,7 +94,38 @@ export function HojaMenuComida({
 }) {
   const { avisar } = useAvisos()
   const [copiar, setCopiar] = useState(false)
-  if (!comida) return null
+  const [guardar, setGuardar] = useState(false)
+  const [nombreHabitual, setNombreHabitual] = useState('')
+  const [abiertaPara, setAbiertaPara] = useState<string>()
+  if (comida && abiertaPara !== comida.id) {
+    setAbiertaPara(comida.id)
+    setGuardar(false)
+    setNombreHabitual(`Mi ${comida.nombre.toLowerCase()}`)
+  }
+  if (!comida) {
+    if (abiertaPara !== undefined) setAbiertaPara(undefined)
+    return null
+  }
+  if (guardar) {
+    return (
+      <HojaInferior abierta titulo="Guardar como comida habitual" alCerrar={alCerrar}>
+        <Campo etiqueta="Nombre">
+          <input className="campo" value={nombreHabitual} onChange={(e) => setNombreHabitual(e.target.value)} />
+        </Campo>
+        <p className="sub">Se guardan los {plural(comida.numEntradas, 'alimento')} de {comida.nombre.toLowerCase()} con sus cantidades. Luego la añades entera desde Añadir.</p>
+        <button
+          className="boton"
+          onClick={async () => {
+            const c = await guardarComidaHabitual(nombreHabitual, fecha, comida.id)
+            alCerrar()
+            avisar(`Guardada: ${c.nombre}`, () => eliminarHabitual(c.id))
+          }}
+        >
+          Guardar
+        </button>
+      </HojaInferior>
+    )
+  }
   return (
     <>
       <HojaInferior abierta={!copiar} titulo={comida.nombre} alCerrar={alCerrar}>
@@ -120,6 +152,9 @@ export function HojaMenuComida({
           }}
         >
           Seleccionar varios
+        </button>
+        <button className="boton boton-secundario" disabled={comida.numEntradas === 0} onClick={() => setGuardar(true)}>
+          Guardar como comida habitual
         </button>
         <button
           className="boton boton-peligro"

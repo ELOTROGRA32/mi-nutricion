@@ -75,6 +75,28 @@ export interface Favorito extends Auditoria {
   gramos: number;
   comidaSugerida?: string;
   orden: number;
+  /** Unidad de la cantidad guardada (g o ml); por defecto g. */
+  unidad?: 'g' | 'ml';
+}
+
+/** Elemento de una comida habitual: copia de la entrada original (nombre, cantidad y nutrientes). */
+export interface ItemHabitual {
+  tipo: 'alimento' | 'manual' | 'ia'
+  alimentoId?: string
+  nombre: string
+  cantidad: number
+  unidad: 'g' | 'ml'
+  gramos: number
+  nutrientes: Entrada['nutrientes']
+}
+
+/** Comida habitual guardada (REC-04 manual), p. ej. «Mi desayuno de siempre». */
+export interface ComidaHabitual extends Auditoria {
+  id: string
+  nombre: string
+  comidaSugerida: string
+  items: ItemHabitual[]
+  orden: number
 }
 
 /** Versión del objetivo nutricional vigente desde una fecha (RN-14). */
@@ -97,7 +119,7 @@ export interface KV {
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 2;
+export const VERSION_ESQUEMA = 3;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -107,6 +129,7 @@ export class NutricionDB extends Dexie {
   usos!: EntityTable<UsoAlimento, 'id'>;
   favoritos!: EntityTable<Favorito, 'id'>
   objetivos!: EntityTable<Objetivo, 'id'>;
+  habituales!: EntityTable<ComidaHabitual, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
@@ -124,6 +147,10 @@ export class NutricionDB extends Dexie {
     // v2 (fase 1, entrega 2): historial de objetivos
     this.version(2).stores({
       objetivos: 'id, vigenteDesde',
+    });
+    // v3 (fase 1, entrega 7): comidas habituales
+    this.version(3).stores({
+      habituales: 'id, orden',
     });
   }
 }
