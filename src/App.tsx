@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { formatoNumero } from './core/nutricion'
 import { bmrMifflin, calcularMacros, calcularObjetivoKcal, PAL } from './core/objetivos'
+import { cargarBaseAlimentos } from './db/alimentos'
 import { db, pedirAlmacenamientoPersistente } from './db/db'
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
 import { ProveedorAvisos } from './ui/componentes'
@@ -51,6 +52,7 @@ function useEstado() {
   const [enLinea, setEnLinea] = useState(navigator.onLine)
   const [persistente, setPersistente] = useState<boolean | null | undefined>(undefined)
   const [aperturas, setAperturas] = useState<number | null>(null)
+  const [alimentos, setAlimentos] = useState<string>('cargando…')
 
   useEffect(() => {
     const on = () => setEnLinea(true)
@@ -58,6 +60,12 @@ function useEstado() {
     window.addEventListener('online', on)
     window.addEventListener('offline', off)
     pedirAlmacenamientoPersistente().then(setPersistente)
+    cargarBaseAlimentos()
+      .then(async (nuevos) => {
+        const total = await db.alimentos.count()
+        setAlimentos(nuevos > 0 ? `✓ ${total} (recién cargados)` : `✓ ${total}`)
+      })
+      .catch((e) => setAlimentos(`error: ${(e as Error).message}`))
     db.transaction('rw', db.ajustes, async () => {
       const actual = (await db.ajustes.get('aperturas'))?.valor as number | undefined
       const n = (actual ?? 0) + 1
@@ -70,7 +78,7 @@ function useEstado() {
     }
   }, [])
 
-  return { instalada, enLinea, persistente, aperturas }
+  return { instalada, enLinea, persistente, aperturas, alimentos }
 }
 
 function Comprobacion({ ok, si, no }: { ok: boolean | null | undefined; si: string; no: string }) {
@@ -79,7 +87,7 @@ function Comprobacion({ ok, si, no }: { ok: boolean | null | undefined; si: stri
 }
 
 function Estado() {
-  const { instalada, enLinea, persistente, aperturas } = useEstado()
+  const { instalada, enLinea, persistente, aperturas, alimentos } = useEstado()
 
   // Ejemplo de cálculo (prueba del motor): hombre, 30 años, 180 cm, 80 kg, perder 0,5 %/semana.
   const bmr = bmrMifflin('H', 80, 180, 30)
@@ -112,6 +120,10 @@ function Estado() {
         <div className="fila">
           <span>Veces abierta (guardado local)</span>
           <span>{aperturas ?? '…'}</span>
+        </div>
+        <div className="fila">
+          <span>Base de alimentos en el móvil</span>
+          <span className={alimentos.startsWith('✓') ? 'ok' : 'sub'}>{alimentos}</span>
         </div>
       </section>
 

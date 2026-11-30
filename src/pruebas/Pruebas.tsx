@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { BarraInferior, HojaInferior, Tarjeta, useAvisos, type Seccion } from '../ui/componentes'
-import { buscarEnOpenFoodFacts, crearDetector, type ProductoOFF } from './escaner'
+import { buscarAlimentos, buscarPorCodigo, cargarBaseAlimentos } from '../db/alimentos'
+import type { Alimento } from '../db/db'
+import { formatoNumero } from '../core/nutricion'
+import { crearDetector } from './escaner'
 
 /** Fase 0: pruebas técnicas en el iPhone (escáner y voz). La IA se descartó (D14). */
 export default function Pruebas() {
   return (
     <>
+      <PruebaBuscador />
       <PruebaEscaner />
       <PruebaVoz />
       <PruebaComponentes />
@@ -17,7 +21,8 @@ function PruebaEscaner() {
   const video = useRef<HTMLVideoElement>(null)
   const [activo, setActivo] = useState(false)
   const [codigo, setCodigo] = useState<string>()
-  const [producto, setProducto] = useState<ProductoOFF | null>()
+  const [producto, setProducto] = useState<Alimento | null | 'sin_conexion'>()
+  const [origen, setOrigen] = useState<string>()
   const [error, setError] = useState<string>()
 
   useEffect(() => {
@@ -41,11 +46,11 @@ function PruebaEscaner() {
             setCodigo(c)
             setActivo(false)
             setProducto(undefined)
-            try {
-              setProducto(await buscarEnOpenFoodFacts(c))
-            } catch {
-              setProducto(null)
-            }
+            const r = await buscarPorCodigo(c)
+            if (r.estado === 'encontrado') {
+              setProducto(r.alimento)
+              setOrigen(r.origen === 'local' ? 'guardado en el móvil' : 'Open Food Facts (guardado)')
+            } else setProducto(r.estado === 'sin_conexion' ? 'sin_conexion' : null)
             break
           }
           await new Promise((r) => setTimeout(r, 250))
@@ -63,7 +68,7 @@ function PruebaEscaner() {
 
   return (
     <section className="tarjeta">
-      <h2>1 · Escáner de código de barras</h2>
+      <h2>2 · Escáner de código de barras</h2>
       <p className="sub">Enfoca el código de un producto envasado.</p>
       {activo && <video ref={video} className="video" playsInline muted />}
       <button
@@ -82,9 +87,10 @@ function PruebaEscaner() {
             <span>Código</span>
             <span className="ok">{codigo}</span>
           </div>
-          {producto === undefined && <p className="sub">Buscando en Open Food Facts…</p>}
-          {producto === null && <p className="aviso">No encontrado en Open Food Facts (o sin conexión).</p>}
-          {producto && (
+          {producto === undefined && <p className="sub">Buscando…</p>}
+          {producto === null && <p className="aviso">No encontrado en Open Food Facts.</p>}
+          {producto === 'sin_conexion' && <p className="aviso">Sin conexión y no está guardado en el móvil.</p>}
+          {producto && producto !== 'sin_conexion' && (
             <>
               <div className="fila">
                 <span>Producto</span>
@@ -96,7 +102,11 @@ function PruebaEscaner() {
               </div>
               <div className="fila">
                 <span>kcal / 100 g</span>
-                <span>{producto.kcal100 ?? '—'}</span>
+                <span>{formatoNumero(producto.nutrientes.kcal)}</span>
+              </div>
+              <div className="fila">
+                <span>Origen</span>
+                <span className="sub">{origen}</span>
               </div>
               <p className="pie">Datos: © Open Food Facts contributors</p>
             </>
@@ -198,7 +208,7 @@ function PruebaVoz() {
 
   return (
     <section className="tarjeta">
-      <h2>2 · Dictado por voz</h2>
+      <h2>3 · Dictado por voz</h2>
       <p className="sub">
         Reconocimiento de voz del navegador:{' '}
         {Ctor ? <span className="ok">disponible</span> : <span className="aviso">no disponible</span>}
@@ -235,7 +245,7 @@ function PruebaComponentes() {
   const [contador, setContador] = useState(3)
 
   return (
-    <Tarjeta titulo="3 · Componentes de diseño">
+    <Tarjeta titulo="4 · Componentes de diseño">
       <p className="sub">Elementos que usará la app en la fase 1.</p>
       <button className="boton" onClick={() => setHoja(true)}>Abrir hoja inferior</button>
       <button
@@ -264,5 +274,61 @@ function PruebaComponentes() {
         />
       )}
     </Tarjeta>
+  )
+}
+
+/** Entrega 1 de la fase 1: búsqueda en la base local (sin conexión). */
+function PruebaBuscador() {
+  const [q, setQ] = useState('')
+  const [res, setRes] = useState<{ a: Alimento; p: number }[]>([])
+  const [ms, setMs] = useState<number>()
+  const [lista, setLista] = useState(false)
+
+  useEffect(() => {
+    cargarBaseAlimentos().then(() => setLista(true))
+  }, [])
+
+  useEffect(() => {
+    if (!lista) return
+    let vigente = true
+    const t = performance.now()
+    buscarAlimentos(q, 15).then((r) => {
+      if (!vigente) return
+      setMs(performance.now() - t)
+      setRes(r.map((x) => ({ a: x.item, p: x.puntuacion })))
+    })
+    return () => {
+      vigente = false
+    }
+  }, [q, lista])
+
+  return (
+    <section className="tarjeta">
+      <h2>1 · Buscador de alimentos</h2>
+      <p className="sub">Base local (BEDCA + productos escaneados). Prueba sin tildes, con errores o en modo avión.</p>
+      <input
+        className="campo"
+        placeholder={lista ? 'Escribe un alimento…' : 'Cargando la base…'}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        disabled={!lista}
+      />
+      {q && ms !== undefined && (
+        <p className="pie">
+          {res.length} resultados · {ms.toFixed(0)} ms
+        </p>
+      )}
+      {res.map(({ a }) => (
+        <div className="fila" key={a.id}>
+          <span>
+            {a.nombre}
+            {a.marca ? <span className="sub"> · {a.marca}</span> : null}
+          </span>
+          <span className="sub">
+            {formatoNumero(a.nutrientes.kcal)} kcal/100 g · {a.fuente === 'bedca' ? 'BEDCA' : a.fuente === 'off' ? 'OFF' : a.fuente}
+          </span>
+        </div>
+      ))}
+    </section>
   )
 }
