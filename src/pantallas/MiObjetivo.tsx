@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { formatoNumero, kcalCalculadas } from '../core/nutricion'
 import { calcularObjetivo, OPCIONES_ACTIVIDAD, type Perfil } from '../core/plan'
 import type { Objetivo } from '../db/db'
-import { guardarObjetivoManual, guardarPerfil, historialObjetivos, objetivoVigente } from '../db/perfil'
+import type { ConfigReasignacion } from '../core/reasignacion'
+import { guardarObjetivoManual, guardarPerfil, guardarReasignacion, historialObjetivos, leerReasignacion, objetivoVigente } from '../db/perfil'
 import { HojaInferior, useAvisos } from '../ui/componentes'
-import { CampoNumero } from '../ui/formulario'
+import { CampoNumero, Casilla, Segmentado } from '../ui/formulario'
 import ObjetivoExplicado from './ObjetivoExplicado'
 import Onboarding from './Onboarding'
 
@@ -17,10 +18,12 @@ export default function MiObjetivo({ perfil, alCambiarPerfil }: { perfil: Perfil
   const [versiones, setVersiones] = useState(0)
   const [editando, setEditando] = useState(false)
   const [manual, setManual] = useState(false)
+  const [reasig, setReasig] = useState<ConfigReasignacion>()
 
   const recargar = useCallback(async () => {
     setObj(await objetivoVigente())
     setVersiones((await historialObjetivos()).length)
+    setReasig(await leerReasignacion())
   }, [])
 
   useEffect(() => {
@@ -48,6 +51,37 @@ export default function MiObjetivo({ perfil, alCambiarPerfil }: { perfil: Perfil
   return (
     <>
       <ObjetivoExplicado perfil={perfil} calc={calc} personalizado={obj?.personalizado ? obj : undefined} />
+
+      {reasig && (
+        <section className="tarjeta">
+          <h2>Reasignar lo que sobre o falte</h2>
+          <Casilla
+            marcada={reasig.activa}
+            alCambiar={async (activa) => {
+              const c = { ...reasig, activa }
+              setReasig(c)
+              await guardarReasignacion(c)
+            }}
+          >
+            Cuando termines una comida, lo que te sobre (o te pases) se reparte entre las comidas que quedan. Una comida se da por terminada al registrar en una posterior o al pasar su hora.
+          </Casilla>
+          {reasig.activa && (
+            <Segmentado
+              opciones={[
+                { id: 'proporcional', texto: 'Repartir entre las que quedan' },
+                { id: 'siguiente', texto: 'Todo a la siguiente' },
+              ]}
+              valor={reasig.modo}
+              alCambiar={async (modo) => {
+                const c = { ...reasig, modo }
+                setReasig(c)
+                await guardarReasignacion(c)
+              }}
+            />
+          )}
+          <p className="pie">Lo verás en la pantalla «Hoy»: cada comida mostrará su objetivo ajustado.</p>
+        </section>
+      )}
 
       <section className="tarjeta">
         <h2>Tus datos</h2>

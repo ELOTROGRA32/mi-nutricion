@@ -4,11 +4,14 @@ import { buscarAlimentos, buscarPorCodigo, cargarBaseAlimentos } from '../db/ali
 import type { Alimento } from '../db/db'
 import { formatoNumero } from '../core/nutricion'
 import { crearDetector } from './escaner'
+import { borrarEjemplos, crearEjemplo } from '../db/diario'
+import { aISO } from '../core/fechas'
 
 /** Fase 0: pruebas técnicas en el iPhone (escáner y voz). La IA se descartó (D14). */
 export default function Pruebas() {
   return (
     <>
+      <PruebaEjemplos />
       <PruebaBuscador />
       <PruebaEscaner />
       <PruebaVoz />
@@ -330,5 +333,31 @@ function PruebaBuscador() {
         </div>
       ))}
     </section>
+  )
+}
+
+/** Datos de ejemplo para ver «Hoy» y la reasignación antes de la entrega 4. */
+function PruebaEjemplos() {
+  const { avisar } = useAvisos()
+  return (
+    <Tarjeta titulo="0 · Datos de ejemplo para «Hoy»">
+      <p className="sub">Añade a hoy un desayuno pequeño (leche y pan) y una comida (pollo y arroz) para ver los totales y la reasignación. Se pueden borrar después.</p>
+      <button
+        className="boton"
+        onClick={async () => {
+          await cargarBaseAlimentos()
+          const n = await crearEjemplo(aISO(new Date()))
+          avisar(`${n} entradas de ejemplo añadidas a hoy`)
+        }}
+      >
+        Añadir ejemplo a hoy
+      </button>
+      <button
+        className="boton boton-secundario"
+        onClick={async () => avisar(`${await borrarEjemplos()} entradas de ejemplo borradas`)}
+      >
+        Borrar los ejemplos
+      </button>
+    </Tarjeta>
   )
 }

@@ -1,74 +1,112 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
+import type { Perfil } from './core/plan'
 import { cargarBaseAlimentos } from './db/alimentos'
 import { db, pedirAlmacenamientoPersistente } from './db/db'
 import { leerPerfil } from './db/perfil'
-import type { Perfil } from './core/plan'
+import Hoy from './pantallas/Hoy'
 import MiObjetivo from './pantallas/MiObjetivo'
 import Onboarding from './pantallas/Onboarding'
-const Pruebas = lazy(() => import('./pruebas/Pruebas'))
-import { ProveedorAvisos } from './ui/componentes'
+import { BarraInferior, ProveedorAvisos, useAvisos, type Seccion } from './ui/componentes'
 
-/**
- * Fase 0: pantallas de comprobación técnica en el iPhone.
- * Se sustituirán por "Hoy" en la fase 1.
- */
+const Pruebas = lazy(() => import('./pruebas/Pruebas'))
+
 export default function App() {
   const [perfil, setPerfil] = useState<Perfil | null | undefined>(undefined)
-  const [pestana, setPestana] = useState<'objetivo' | 'estado' | 'pruebas'>('objetivo')
 
   useEffect(() => {
     leerPerfil().then((p) => setPerfil(p ?? null))
+    // La base de alimentos se carga en segundo plano al abrir la app (entrega 1).
+    cargarBaseAlimentos().catch((e) => console.error('[base]', e))
+    pedirAlmacenamientoPersistente()
   }, [])
 
-  if (perfil === undefined) return <main className="pantalla"><p className="sub">Cargando…</p></main>
+  if (perfil === undefined)
+    return (
+      <main className="pantalla">
+        <p className="sub">Cargando…</p>
+      </main>
+    )
+
+  return <ProveedorAvisos>{perfil === null ? <Onboarding alTerminar={setPerfil} /> : <Principal perfil={perfil} alCambiarPerfil={setPerfil} />}</ProveedorAvisos>
+}
+
+type Vista = { tipo: 'seccion' } | { tipo: 'perfil' } | { tipo: 'estado' } | { tipo: 'pruebas' }
+
+function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfil: (p: Perfil) => void }) {
+  const { avisar } = useAvisos()
+  const [seccion, setSeccion] = useState<Seccion>('hoy')
+  const [vista, setVista] = useState<Vista>({ tipo: 'seccion' })
+  const volver = () => setVista({ tipo: 'seccion' })
+
+  if (vista.tipo !== 'seccion') {
+    return (
+      <main className="pantalla">
+        <header className="pasos-cabecera">
+          <button className="enlace" onClick={volver}>
+            ‹ Volver
+          </button>
+          <span className="sub">{vista.tipo === 'perfil' ? 'Perfil y objetivo' : vista.tipo === 'estado' ? 'Estado del dispositivo' : 'Pruebas técnicas'}</span>
+        </header>
+        {vista.tipo === 'perfil' && <MiObjetivo perfil={perfil} alCambiarPerfil={alCambiarPerfil} />}
+        {vista.tipo === 'estado' && <Estado />}
+        {vista.tipo === 'pruebas' && (
+          <Suspense fallback={<p className="sub">Cargando…</p>}>
+            <Pruebas />
+          </Suspense>
+        )}
+      </main>
+    )
+  }
 
   return (
-    <ProveedorAvisos>
-      {perfil === null ? (
-        <Onboarding alTerminar={setPerfil} />
-      ) : (
-        <main className="pantalla">
-          <header className="cabecera">
-            <img src="./pwa-192x192.png" alt="" />
-            <div>
-              <h1>Mi Nutrición</h1>
-              <p className="sub">Fase 1 · en construcción</p>
-            </div>
-          </header>
-          <nav className="pestanas">
-            <button className={pestana === 'objetivo' ? 'activa' : ''} onClick={() => setPestana('objetivo')}>
-              Objetivo
-            </button>
-            <button className={pestana === 'estado' ? 'activa' : ''} onClick={() => setPestana('estado')}>
-              Estado
-            </button>
-            <button className={pestana === 'pruebas' ? 'activa' : ''} onClick={() => setPestana('pruebas')}>
-              Pruebas
-            </button>
-          </nav>
-          {pestana === 'objetivo' && <MiObjetivo perfil={perfil} alCambiarPerfil={setPerfil} />}
-          {pestana === 'estado' && <Estado />}
-          {pestana === 'pruebas' && (
-            <Suspense fallback={<p className="sub">Cargando pruebas…</p>}>
-              <Pruebas />
-            </Suspense>
-          )}
-          <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
-        </main>
+    <main className="pantalla con-barra">
+      {seccion === 'hoy' && (
+        <Hoy
+          perfil={perfil}
+          alAbrirPerfil={() => setVista({ tipo: 'perfil' })}
+          alAnadir={() => avisar('Añadir alimentos llega en la entrega 4')}
+        />
       )}
-    </ProveedorAvisos>
+      {seccion === 'plan' && <Proximamente titulo="Plan" texto="Planificador de menús y lista de la compra (fase 3)." />}
+      {seccion === 'entreno' && <Proximamente titulo="Entreno" texto="Fuerza, cardio y fútbol, con ajuste del objetivo (fase 2)." />}
+      {seccion === 'progreso' && (
+        <>
+          <Proximamente titulo="Progreso" texto="Peso y tendencia (entrega 9), estadísticas y fases (fase 2)." />
+          <section className="tarjeta">
+            <h2>Accesos</h2>
+            <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'perfil' })}>
+              Perfil y objetivo
+            </button>
+            <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'estado' })}>
+              Estado del dispositivo
+            </button>
+            <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'pruebas' })}>
+              Pruebas técnicas
+            </button>
+          </section>
+        </>
+      )}
+      <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
+      <BarraInferior activa={seccion} alCambiar={setSeccion} alAnadir={() => avisar('Añadir alimentos llega en la entrega 4')} />
+    </main>
+  )
+}
+
+function Proximamente({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <section className="tarjeta">
+      <h2>{titulo}</h2>
+      <p className="sub">{texto}</p>
+    </section>
   )
 }
 
 function useEstado() {
   const [instalada] = useState(
-    () =>
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true,
+    () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true,
   )
   const [enLinea, setEnLinea] = useState(navigator.onLine)
   const [persistente, setPersistente] = useState<boolean | null | undefined>(undefined)
-  const [aperturas, setAperturas] = useState<number | null>(null)
   const [alimentos, setAlimentos] = useState<string>('cargando…')
 
   useEffect(() => {
@@ -78,24 +116,14 @@ function useEstado() {
     window.addEventListener('offline', off)
     pedirAlmacenamientoPersistente().then(setPersistente)
     cargarBaseAlimentos()
-      .then(async (nuevos) => {
-        const total = await db.alimentos.count()
-        setAlimentos(nuevos > 0 ? `✓ ${total} (recién cargados)` : `✓ ${total}`)
-      })
+      .then(async () => setAlimentos(`✓ ${await db.alimentos.count()}`))
       .catch((e) => setAlimentos(`error: ${(e as Error).message}`))
-    db.transaction('rw', db.ajustes, async () => {
-      const actual = (await db.ajustes.get('aperturas'))?.valor as number | undefined
-      const n = (actual ?? 0) + 1
-      await db.ajustes.put({ clave: 'aperturas', valor: n })
-      return n
-    }).then(setAperturas)
     return () => {
       window.removeEventListener('online', on)
       window.removeEventListener('offline', off)
     }
   }, [])
-
-  return { instalada, enLinea, persistente, aperturas, alimentos }
+  return { instalada, enLinea, persistente, alimentos }
 }
 
 function Comprobacion({ ok, si, no }: { ok: boolean | null | undefined; si: string; no: string }) {
@@ -104,35 +132,27 @@ function Comprobacion({ ok, si, no }: { ok: boolean | null | undefined; si: stri
 }
 
 function Estado() {
-  const { instalada, enLinea, persistente, aperturas, alimentos } = useEstado()
-
-
+  const { instalada, enLinea, persistente, alimentos } = useEstado()
   return (
-    <>
-      <section className="tarjeta">
-        <h2>Estado en este dispositivo</h2>
-        <div className="fila">
-          <span>Instalada en la pantalla de inicio</span>
-          <Comprobacion ok={instalada} si="Sí" no="Aún no" />
-        </div>
-        <div className="fila">
-          <span>Conexión</span>
-          <span className={enLinea ? 'ok' : 'aviso'}>{enLinea ? '✓ En línea' : '✓ Sin conexión (funciona)'}</span>
-        </div>
-        <div className="fila">
-          <span>Datos protegidos (persistentes)</span>
-          <Comprobacion ok={persistente} si="Sí" no="No concedido" />
-        </div>
-        <div className="fila">
-          <span>Veces abierta (guardado local)</span>
-          <span>{aperturas ?? '…'}</span>
-        </div>
-        <div className="fila">
-          <span>Base de alimentos en el móvil</span>
-          <span className={alimentos.startsWith('✓') ? 'ok' : 'sub'}>{alimentos}</span>
-        </div>
-      </section>
-
-    </>
+    <section className="tarjeta">
+      <h2>Estado en este dispositivo</h2>
+      <div className="fila">
+        <span>Instalada en la pantalla de inicio</span>
+        <Comprobacion ok={instalada} si="Sí" no="Aún no" />
+      </div>
+      <div className="fila">
+        <span>Conexión</span>
+        <span className={enLinea ? 'ok' : 'aviso'}>{enLinea ? '✓ En línea' : '✓ Sin conexión (funciona)'}</span>
+      </div>
+      <div className="fila">
+        <span>Datos protegidos (persistentes)</span>
+        <Comprobacion ok={persistente} si="Sí" no="No concedido" />
+      </div>
+      <div className="fila">
+        <span>Base de alimentos en el móvil</span>
+        <span className={alimentos.startsWith('✓') ? 'ok' : 'sub'}>{alimentos}</span>
+      </div>
+      <p className="pie">Versión {__APP_VERSION__}</p>
+    </section>
   )
 }

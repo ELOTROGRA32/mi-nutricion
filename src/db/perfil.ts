@@ -3,6 +3,7 @@
  */
 import { REPARTO_DEFECTO, type ComidaReparto } from '../core/objetivos'
 import { calcularObjetivo, type ObjetivoCalculado, type Perfil } from '../core/plan'
+import { REASIGNACION_DEFECTO, type ConfigReasignacion } from '../core/reasignacion'
 import { ahoraISO, db, type NutricionDB, type Objetivo } from './db'
 
 const CLAVE_PERFIL = 'perfil'
@@ -92,4 +93,15 @@ export async function guardarObjetivoManual(
   } as Objetivo
   await base.objetivos.put(obj)
   return obj
+}
+
+// ── Reasignación automática entre comidas (NUT-06) ──
+const CLAVE_REASIGNACION = 'reasignacion'
+
+export async function leerReasignacion(base: NutricionDB = db): Promise<ConfigReasignacion> {
+  return ((await base.ajustes.get(CLAVE_REASIGNACION))?.valor as ConfigReasignacion | undefined) ?? REASIGNACION_DEFECTO
+}
+
+export async function guardarReasignacion(config: ConfigReasignacion, base: NutricionDB = db): Promise<void> {
+  await base.ajustes.put({ clave: CLAVE_REASIGNACION, valor: config })
 }
