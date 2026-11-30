@@ -1,23 +1,25 @@
 /**
- * Peso y tendencia (entrega 9): hoja para pesarse, bloque «Peso» en Hoy (SEG-01, P-02),
+ * Peso, grasa corporal y tendencia (entregas 9 y 11): hoja para pesarse, bloque «Peso» en Hoy (SEG-01, P-02),
  * gráfica de puntos + tendencia y lista editable (P-21).
  */
 import { useEffect, useMemo, useState } from 'react'
 import { deISO, etiquetaFecha, nombreMes } from '../core/fechas'
 import { formatoNumero } from '../core/nutricion'
-import { cambioSemanal, serieTendencia, validarPeso, type PuntoTendencia } from '../core/peso'
+import { cambioSemanal, serieTendencia, validarGrasa, validarPeso, type PuntoTendencia } from '../core/peso'
 import { useConsulta } from '../db/diario'
 import { deshacerPeso, eliminarPeso, listarPesos, pesoDelDia, registrarPeso, restaurarPeso, ultimoPeso } from '../db/peso'
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { aNumero } from '../ui/formulario'
 
 export const kg = (n: number) => `${formatoNumero(n, 1)} kg`
+export const pct = (n: number) => `${formatoNumero(n, 1)} %`
 const fechaCorta = (iso: string) => `${deISO(iso).getDate()} ${nombreMes(deISO(iso).getMonth()).slice(0, 3).toLowerCase()}`
 
 /** Hoja para registrar (o corregir) el peso de un día. */
 export function HojaPeso({ fecha, hoy, alCerrar }: { fecha: string | null; hoy: string; alCerrar: () => void }) {
   const { avisar } = useAvisos()
   const [texto, setTexto] = useState('')
+  const [grasa, setGrasa] = useState('')
   const [existe, setExiste] = useState<{ id: string; kg: number }>()
   useEffect(() => {
     if (!fecha) return
@@ -27,6 +29,7 @@ export function HojaPeso({ fecha, hoy, alCerrar }: { fecha: string | null; hoy: 
       setExiste(delDia ? { id: delDia.id, kg: delDia.kg } : undefined)
       const v = delDia?.kg ?? ultimo?.kg
       setTexto(v !== undefined ? String(v).replace('.', ',') : '')
+      setGrasa(delDia?.grasaPct !== undefined ? String(delDia.grasaPct).replace('.', ',') : '')
     })
     return () => {
       vigente = false
@@ -34,6 +37,8 @@ export function HojaPeso({ fecha, hoy, alCerrar }: { fecha: string | null; hoy: 
   }, [fecha])
   const valor = aNumero(texto)
   const error = texto ? validarPeso(valor) : undefined
+  const valorGrasa = grasa.trim() ? aNumero(grasa) : undefined
+  const errorGrasa = grasa.trim() ? validarGrasa(valorGrasa) : undefined
 
   return (
     <HojaInferior abierta={fecha !== null} titulo={fecha ? `Peso · ${etiquetaFecha(fecha, hoy)}` : undefined} alCerrar={alCerrar}>
@@ -44,13 +49,21 @@ export function HojaPeso({ fecha, hoy, alCerrar }: { fecha: string | null; hoy: 
             <span className="unidad">kg</span>
           </span>
           {error && <p className="campo-error">{error}</p>}
+          <label className="campo-grupo">
+            <span className="campo-etiqueta">Grasa corporal (opcional)</span>
+            <span className="campo-con-unidad">
+              <input className="campo cantidad" inputMode="decimal" value={grasa} onChange={(e) => setGrasa(e.target.value)} aria-label="Grasa corporal en %" placeholder="—" />
+              <span className="unidad">%</span>
+            </span>
+          </label>
+          {errorGrasa && <p className="campo-error">{errorGrasa}</p>}
           <p className="pie">Mejor siempre en las mismas condiciones: por la mañana, en ayunas y después de ir al baño.</p>
           <button
             className="boton"
-            disabled={validarPeso(valor) !== undefined}
+            disabled={validarPeso(valor) !== undefined || errorGrasa !== undefined}
             onClick={async () => {
-              const r = await registrarPeso(fecha, valor!)
-              avisar(`Peso guardado: ${kg(valor!)}`, () => deshacerPeso(r))
+              const r = await registrarPeso(fecha, valor!, undefined, valorGrasa ?? null)
+              avisar(`Guardado: ${kg(valor!)}${valorGrasa !== undefined ? ` · ${pct(valorGrasa)} de grasa` : ''}`, () => deshacerPeso(r))
               alCerrar()
             }}
           >
@@ -110,8 +123,10 @@ const W = 340
 const H = 190
 const M = { izq: 38, der: 64, arr: 12, aba: 24 }
 
-/** Gráfica: pesajes diarios (puntos) + tendencia (línea). Un solo eje, en kg. */
-export function GraficaPeso({ serie }: { serie: PuntoTendencia[] }) {
+/** Gráfica: mediciones diarias (puntos) + tendencia (línea). Un solo eje, en kg o en %. */
+export function GraficaPeso({ serie, unidad = 'kg' }: { serie: PuntoTendencia[]; unidad?: 'kg' | '%' }) {
+  const fmt = unidad === 'kg' ? kg : pct
+  const nombre = unidad === 'kg' ? 'Peso' : 'Grasa corporal'
   const [activo, setActivo] = useState<number>()
   const valores = serie.flatMap((p) => (p.kg !== undefined ? [p.kg, p.tendencia] : [p.tendencia]))
   let min = Math.min(...valores)
@@ -144,7 +159,7 @@ export function GraficaPeso({ serie }: { serie: PuntoTendencia[] }) {
 
   return (
     <div className="grafica-peso">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Peso: tendencia actual ${kg(ultimo.tendencia)}, ${serie.filter((s) => s.kg !== undefined).length} pesajes en el periodo`}>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${nombre}: tendencia actual ${fmt(ultimo.tendencia)}, ${serie.filter((s) => s.kg !== undefined).length} mediciones en el periodo`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={M.izq} x2={W - M.der} y1={y(t)} y2={y(t)} className="rejilla" />
@@ -184,8 +199,8 @@ export function GraficaPeso({ serie }: { serie: PuntoTendencia[] }) {
       {p && (
         <div className="tooltip-peso" style={{ left: `${(x(activo!) / W) * 100}%` }}>
           <strong>{fechaCorta(p.fecha)}</strong>
-          <span>{p.kg !== undefined ? kg(p.kg) : 'sin pesaje'}</span>
-          <span className="sub">tendencia {kg(p.tendencia)}</span>
+          <span>{p.kg !== undefined ? fmt(p.kg) : 'sin medición'}</span>
+          <span className="sub">tendencia {fmt(p.tendencia)}</span>
         </div>
       )}
     </div>
@@ -195,6 +210,8 @@ export function GraficaPeso({ serie }: { serie: PuntoTendencia[] }) {
 /** Tarjeta «Peso y tendencia» de Progreso (P-21 compacta): gráfica, cambio semanal y lista. */
 export function TarjetaPeso({ hoy, pesoPerfil, alAbrirPerfil }: { hoy: string; pesoPerfil: number; alAbrirPerfil: () => void }) {
   const serie = useSerieTendencia(hoy)
+  const registros = useConsulta(() => listarPesos(), [])
+  const grasaDe = useMemo(() => new Map((registros ?? []).flatMap((r) => (r.grasaPct !== undefined ? [[r.fecha, r.grasaPct] as const] : []))), [registros])
   const [periodo, setPeriodo] = useState<30 | 90 | 0>(30)
   const [hoja, setHoja] = useState<string | null>(null)
   const [verTodos, setVerTodos] = useState(false)
@@ -249,7 +266,7 @@ export function TarjetaPeso({ hoy, pesoPerfil, alAbrirPerfil }: { hoy: string; p
             <button key={p.fecha} className="fila fila-boton" onClick={() => setHoja(p.fecha)} aria-label={`${etiquetaFecha(p.fecha, hoy)}: ${kg(p.kg!)}. Tocar para cambiar`}>
               <span>{etiquetaFecha(p.fecha, hoy)}</span>
               <span>
-                {kg(p.kg!)} <span className="sub">· tend. {formatoNumero(p.tendencia, 1)}</span>
+                {kg(p.kg!)} <span className="sub">{grasaDe.has(p.fecha) ? `· ${pct(grasaDe.get(p.fecha)!)} grasa ` : ''}· tend. {formatoNumero(p.tendencia, 1)}</span>
               </span>
             </button>
           ))}
@@ -258,6 +275,62 @@ export function TarjetaPeso({ hoy, pesoPerfil, alAbrirPerfil }: { hoy: string; p
               {verTodos ? 'Ver menos' : `Ver los ${pesajes.length}`}
             </button>
           )}
+        </>
+      )}
+      <HojaPeso fecha={hoja} hoy={hoy} alCerrar={() => setHoja(null)} />
+    </section>
+  )
+}
+
+/** Tarjeta «Grasa corporal» de Progreso (entrega 11): % de grasa de los pesajes, tendencia y masa grasa/magra. */
+export function TarjetaGrasa({ hoy }: { hoy: string }) {
+  const pesos = useConsulta(() => listarPesos(), [])
+  const [periodo, setPeriodo] = useState<30 | 90 | 0>(90)
+  const [hoja, setHoja] = useState<string | null>(null)
+  const serie = useMemo(
+    () => (pesos ? serieTendencia(pesos.filter((p) => p.grasaPct !== undefined).map((p) => ({ fecha: p.fecha, kg: p.grasaPct! })), hoy) : undefined),
+    [pesos, hoy],
+  )
+  if (!serie || !pesos) return null
+  const ultima = [...pesos].reverse().find((p) => p.grasaPct !== undefined)
+  const ventana = periodo === 0 ? serie : serie.slice(-periodo)
+  const cambio = cambioSemanal(serie)
+
+  return (
+    <section className="tarjeta">
+      <div className="tarjeta-cabecera">
+        <h2>Grasa corporal</h2>
+        <button className="chip" onClick={() => setHoja(hoy)}>
+          ＋ Anotar
+        </button>
+      </div>
+      {!ultima ? (
+        <p className="sub">Cuando te peses, añade tu % de grasa (de tu báscula o de una medición) y aquí verás cómo evoluciona.</p>
+      ) : (
+        <>
+          <div className="peso-resumen">
+            <div>
+              <div className="grande">{pct(serie[serie.length - 1].tendencia)}</div>
+              <div className="sub">tendencia</div>
+            </div>
+            <div>
+              <strong>{cambio === undefined ? '—' : `${cambio > 0 ? '+' : cambio < 0 ? '−' : ''}${formatoNumero(Math.abs(cambio), 1)} puntos`}</strong>
+              <div className="sub">{cambio === undefined ? 'cambio semanal (faltan días)' : 'en 7 días'}</div>
+            </div>
+          </div>
+          <p className="sub">
+            Última medición ({etiquetaFecha(ultima.fecha, hoy)}): {pct(ultima.grasaPct!)} de {kg(ultima.kg)} → masa grasa ≈ {kg((ultima.kg * ultima.grasaPct!) / 100)} · masa magra ≈{' '}
+            {kg(ultima.kg * (1 - ultima.grasaPct! / 100))}
+          </p>
+          <div className="atajos-fecha" role="group" aria-label="Periodo de grasa">
+            {([30, 90, 0] as const).map((n) => (
+              <button key={n} className={`chip ${periodo === n ? 'activo' : ''}`} aria-pressed={periodo === n} onClick={() => setPeriodo(n)}>
+                {n === 0 ? 'Todo' : `${n} días`}
+              </button>
+            ))}
+          </div>
+          {ventana.some((p) => p.kg !== undefined) ? <GraficaPeso serie={ventana} unidad="%" /> : <p className="sub">Sin mediciones en este periodo.</p>}
+          <p className="pie">Las básculas de bioimpedancia varían mucho de un día a otro (agua, hora…): fíjate en la tendencia, no en cada medición.</p>
         </>
       )}
       <HojaPeso fecha={hoja} hoy={hoy} alCerrar={() => setHoja(null)} />

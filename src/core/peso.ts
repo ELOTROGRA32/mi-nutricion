@@ -46,3 +46,10 @@ export function validarPeso(kg: number | undefined): string | undefined {
   if (kg < 25 || kg > 350) return 'Peso entre 25 y 350 kg'
   return undefined
 }
+
+/** Validación del % de grasa corporal. */
+export function validarGrasa(p: number | undefined): string | undefined {
+  if (p === undefined) return 'Indica el % de grasa'
+  if (p < 3 || p > 70) return 'Grasa entre 3 y 70 %'
+  return undefined
+}

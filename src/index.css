@@ -1414,3 +1414,21 @@ select.campo {
   padding: 12px;
   margin-top: 10px;
 }
+
+/* Entrega 11: pestañas de Progreso y pasos */
+.pestanas-progreso {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.fila-objetivo-pasos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fila-objetivo-pasos .campo-con-unidad {
+  flex: 1;
+}

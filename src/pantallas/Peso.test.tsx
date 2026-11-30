@@ -67,7 +67,7 @@ describe('Peso y tendencia (entrega 9)', () => {
     expect(await screen.findByRole('img', { name: /^Peso: tendencia actual/ })).toBeInTheDocument()
     expect(screen.getByText('en 7 días')).toBeInTheDocument()
     expect(screen.getByText(/^−0,\d\d kg$/)).toBeInTheDocument()
-    expect(screen.getByText('Calorías por día')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Grasa corporal' })).toBeInTheDocument()
 
     await u.click(screen.getByRole('button', { name: /^Hoy: 79,1 kg/ }))
     const hoja = await screen.findByRole('dialog')

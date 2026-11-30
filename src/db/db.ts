@@ -57,7 +57,16 @@ export interface RegistroPeso extends Auditoria {
   id: string;
   fecha: string;
   kg: number;
+  /** % de grasa corporal medido ese día (opcional, entrega 11). */
+  grasaPct?: number;
   nota?: string;
+}
+
+/** Pasos de un día (entrega 11). id = fecha (AAAA-MM-DD): un registro por día. */
+export interface RegistroPasos extends Auditoria {
+  id: string;
+  fecha: string;
+  pasos: number;
 }
 
 export interface UsoAlimento {
@@ -119,7 +128,7 @@ export interface KV {
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 3;
+export const VERSION_ESQUEMA = 4;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -130,6 +139,7 @@ export class NutricionDB extends Dexie {
   favoritos!: EntityTable<Favorito, 'id'>
   objetivos!: EntityTable<Objetivo, 'id'>;
   habituales!: EntityTable<ComidaHabitual, 'id'>;
+  pasos!: EntityTable<RegistroPasos, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
@@ -151,6 +161,10 @@ export class NutricionDB extends Dexie {
     // v3 (fase 1, entrega 7): comidas habituales
     this.version(3).stores({
       habituales: 'id, orden',
+    });
+    // v4 (fase 1, entrega 11): pasos diarios. Solo añade una tabla: no toca los datos existentes.
+    this.version(4).stores({
+      pasos: 'id, fecha',
     });
   }
 }
