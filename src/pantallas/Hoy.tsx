@@ -11,6 +11,7 @@ import type { Objetivo } from '../db/db'
 import { HojaInferior } from '../ui/componentes'
 import { FilaEntrada, HojaEditarEntrada } from './EntradaDiario'
 import { BarraSeleccion, HojaMenuComida, HojaMenuDia } from './AccionesDiario'
+import { TarjetaPesoHoy } from './Peso'
 
 function useAhora() {
   const [ahora, setAhora] = useState(() => new Date())
@@ -148,6 +149,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
               alEmpezarSeleccion={(id) => setSeleccion({ comidaId: c.id, ids: [id] })}
             />
           ))}
+          {fecha <= hoy && <TarjetaPesoHoy fecha={fecha} hoy={hoy} />}
         </>
       )}
 

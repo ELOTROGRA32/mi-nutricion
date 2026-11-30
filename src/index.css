@@ -1191,3 +1191,133 @@ h1 {
 select.campo {
   width: 100%;
 }
+
+/* ── Peso y tendencia (entrega 9) ── */
+.peso-hoy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.peso-resumen {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin: 8px 0 12px;
+}
+
+.peso-resumen > div:last-child {
+  text-align: right;
+}
+
+.grafica-peso {
+  position: relative;
+  margin: 8px 0;
+}
+
+.grafica-peso svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.grafica-peso .rejilla {
+  stroke: var(--borde);
+  stroke-width: 1;
+}
+
+.grafica-peso .eje {
+  fill: var(--texto-2);
+  font-size: 11px;
+}
+
+.grafica-peso .linea-tendencia {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.grafica-peso .punto-peso {
+  fill: #8a8f96;
+  stroke: var(--tarjeta);
+  stroke-width: 2;
+}
+
+.grafica-peso .punto-tendencia {
+  fill: var(--acento);
+  stroke: var(--tarjeta);
+  stroke-width: 2;
+}
+
+.grafica-peso .etiqueta-tendencia {
+  fill: var(--texto-2);
+  font-size: 11px;
+}
+
+.grafica-peso .cruz {
+  stroke: var(--texto-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.tooltip-peso {
+  position: absolute;
+  top: -6px;
+  transform: translate(-50%, -100%);
+  background: #2a2a2a;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.fila-boton {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+}
+
+.semana-puntos {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 12px;
+}
+
+.semana-dia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.semana-marca {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--borde);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.semana-marca.registrado {
+  border-color: var(--texto-2);
+}
+
+.semana-marca.en-rango {
+  border-color: var(--acento);
+  color: var(--acento);
+}

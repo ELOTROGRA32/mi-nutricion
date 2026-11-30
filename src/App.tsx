@@ -10,6 +10,7 @@ import Anadir from './pantallas/Anadir'
 import Hoy from './pantallas/Hoy'
 import MiObjetivo from './pantallas/MiObjetivo'
 import Onboarding from './pantallas/Onboarding'
+import Progreso from './pantallas/Progreso'
 import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
@@ -83,7 +84,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
       {seccion === 'entreno' && <Proximamente titulo="Entreno" texto="Fuerza, cardio y fútbol, con ajuste del objetivo (fase 2)." />}
       {seccion === 'progreso' && (
         <>
-          <Proximamente titulo="Progreso" texto="Peso y tendencia (entrega 9), estadísticas y fases (fase 2)." />
+          <Progreso perfil={perfil} hoy={aISO(new Date())} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />
           <section className="tarjeta">
             <h2>Accesos</h2>
             <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'perfil' })}>
