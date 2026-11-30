@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  borrarClaveIA,
-  ErrorIA,
-  guardarClaveIA,
-  interpretarComida,
-  leerClaveIA,
-  MODELO_IA,
-  prepararImagen,
-  type ResultadoIA,
-} from '../ia/cliente'
 import { buscarEnOpenFoodFacts, crearDetector, type ProductoOFF } from './escaner'
 
-/** Fase 0: pruebas técnicas en el iPhone (escáner, voz, IA). */
+/** Fase 0: pruebas técnicas en el iPhone (escáner y voz). La IA se descartó (D14). */
 export default function Pruebas() {
   return (
     <>
       <PruebaEscaner />
       <PruebaVoz />
-      <PruebaIA />
     </>
   )
 }
@@ -75,20 +64,38 @@ function PruebaEscaner() {
       <h2>1 · Escáner de código de barras</h2>
       <p className="sub">Enfoca el código de un producto envasado.</p>
       {activo && <video ref={video} className="video" playsInline muted />}
-      <button className="boton" onClick={() => { setError(undefined); setActivo((a) => !a) }}>
+      <button
+        className="boton"
+        onClick={() => {
+          setError(undefined)
+          setActivo((a) => !a)
+        }}
+      >
         {activo ? 'Parar' : 'Abrir cámara'}
       </button>
       {error && <p className="aviso">{error}</p>}
       {codigo && (
         <div className="resultado">
-          <div className="fila"><span>Código</span><span className="ok">{codigo}</span></div>
+          <div className="fila">
+            <span>Código</span>
+            <span className="ok">{codigo}</span>
+          </div>
           {producto === undefined && <p className="sub">Buscando en Open Food Facts…</p>}
           {producto === null && <p className="aviso">No encontrado en Open Food Facts (o sin conexión).</p>}
           {producto && (
             <>
-              <div className="fila"><span>Producto</span><span>{producto.nombre ?? '—'}</span></div>
-              <div className="fila"><span>Marca</span><span>{producto.marca ?? '—'}</span></div>
-              <div className="fila"><span>kcal / 100 g</span><span>{producto.kcal100 ?? '—'}</span></div>
+              <div className="fila">
+                <span>Producto</span>
+                <span>{producto.nombre ?? '—'}</span>
+              </div>
+              <div className="fila">
+                <span>Marca</span>
+                <span>{producto.marca ?? '—'}</span>
+              </div>
+              <div className="fila">
+                <span>kcal / 100 g</span>
+                <span>{producto.kcal100 ?? '—'}</span>
+              </div>
               <p className="pie">Datos: © Open Food Facts contributors</p>
             </>
           )}
@@ -104,21 +111,63 @@ type Reconocimiento = {
   continuous: boolean
   start: () => void
   stop: () => void
+  abort: () => void
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
 }
 
+const ERRORES_VOZ: Record<string, string> = {
+  'not-allowed': 'Permiso de micrófono o de reconocimiento de voz denegado (Ajustes → Safari / la app).',
+  'service-not-allowed': 'El reconocimiento de voz no está permitido en este dispositivo.',
+  'no-speech': 'No se ha detectado voz. Prueba de nuevo.',
+  'audio-capture': 'No se pudo usar el micrófono.',
+  network: 'El reconocimiento de voz necesita conexión.',
+  aborted: 'Dictado cancelado.',
+}
+
+/**
+ * Dictado por voz. Corrección del cuelgue de la primera vez: se pide antes el permiso de micrófono
+ * con getUserMedia (y se libera) y solo después se arranca el reconocimiento, con un tiempo máximo.
+ */
 function PruebaVoz() {
-  const Ctor = (window as unknown as Record<string, unknown>).SpeechRecognition ??
+  const Ctor =
+    (window as unknown as Record<string, unknown>).SpeechRecognition ??
     (window as unknown as Record<string, unknown>).webkitSpeechRecognition
   const [texto, setTexto] = useState('')
-  const [escuchando, setEscuchando] = useState(false)
+  const [estado, setEstado] = useState<'parado' | 'permiso' | 'escuchando'>('parado')
   const [error, setError] = useState<string>()
   const rec = useRef<Reconocimiento | null>(null)
+  const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const empezar = () => {
+  useEffect(
+    () => () => {
+      clearTimeout(temporizador.current)
+      rec.current?.abort()
+    },
+    [],
+  )
+
+  const terminar = () => {
+    clearTimeout(temporizador.current)
+    setEstado('parado')
+  }
+
+  const empezar = async () => {
     if (!Ctor) return
+    setError(undefined)
+    setEstado('permiso')
+    try {
+      // 1) Permiso de micrófono primero; se libera enseguida.
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true })
+      s.getTracks().forEach((t) => t.stop())
+    } catch {
+      setError(ERRORES_VOZ['not-allowed'])
+      setEstado('parado')
+      return
+    }
+    // 2) Reconocimiento con un margen para que iOS cierre el diálogo de permiso.
+    await new Promise((r) => setTimeout(r, 300))
     const r = new (Ctor as new () => Reconocimiento)()
     r.lang = 'es-ES'
     r.interimResults = true
@@ -128,23 +177,37 @@ function PruebaVoz() {
       for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript
       setTexto(t)
     }
-    r.onerror = (e) => setError(`Error: ${e.error}`)
-    r.onend = () => setEscuchando(false)
+    r.onerror = (e) => {
+      setError(ERRORES_VOZ[e.error] ?? `Error de voz: ${e.error}`)
+      terminar()
+    }
+    r.onend = terminar
     rec.current = r
-    setError(undefined)
-    setEscuchando(true)
-    r.start()
+    try {
+      r.start()
+      setEstado('escuchando')
+      // 3) Tiempo máximo de seguridad: 15 s.
+      temporizador.current = setTimeout(() => r.stop(), 15000)
+    } catch (e) {
+      setError(`No se pudo iniciar el dictado: ${(e as Error).message}`)
+      terminar()
+    }
   }
 
   return (
     <section className="tarjeta">
       <h2>2 · Dictado por voz</h2>
       <p className="sub">
-        Reconocimiento de voz del navegador: {Ctor ? <span className="ok">disponible</span> : <span className="aviso">no disponible</span>}
+        Reconocimiento de voz del navegador:{' '}
+        {Ctor ? <span className="ok">disponible</span> : <span className="aviso">no disponible</span>}
       </p>
       {Ctor ? (
-        <button className="boton" onClick={() => (escuchando ? rec.current?.stop() : empezar())}>
-          {escuchando ? 'Parar' : '🎙 Hablar'}
+        <button
+          className="boton"
+          disabled={estado === 'permiso'}
+          onClick={() => (estado === 'escuchando' ? rec.current?.stop() : empezar())}
+        >
+          {estado === 'escuchando' ? 'Parar' : estado === 'permiso' ? 'Pidiendo permiso…' : '🎙 Hablar'}
         </button>
       ) : (
         <p className="sub">Alternativa: pulsa en el cuadro y usa el micrófono del teclado del iPhone.</p>
@@ -157,92 +220,6 @@ function PruebaVoz() {
         onChange={(e) => setTexto(e.target.value)}
       />
       {error && <p className="aviso">{error}</p>}
-    </section>
-  )
-}
-
-function PruebaIA() {
-  const [clave, setClave] = useState<string>()
-  const [nuevaClave, setNuevaClave] = useState('')
-  const [texto, setTexto] = useState('2 huevos revueltos y una tostada con aceite')
-  const [foto, setFoto] = useState<File>()
-  const [cargando, setCargando] = useState(false)
-  const [res, setRes] = useState<ResultadoIA>()
-  const [error, setError] = useState<string>()
-
-  useEffect(() => {
-    leerClaveIA().then(setClave)
-  }, [])
-
-  const probar = async () => {
-    setCargando(true)
-    setError(undefined)
-    setRes(undefined)
-    try {
-      const imagen = foto ? await prepararImagen(foto) : undefined
-      setRes(await interpretarComida({ texto, imagen }))
-    } catch (e) {
-      setError(e instanceof ErrorIA ? e.message : (e as Error).message)
-    } finally {
-      setCargando(false)
-    }
-  }
-
-  return (
-    <section className="tarjeta">
-      <h2>3 · IA ({MODELO_IA})</h2>
-      {!clave ? (
-        <>
-          <p className="sub">Pega tu clave de la API de Anthropic. Se guarda solo en este iPhone.</p>
-          <input
-            className="campo"
-            type="password"
-            placeholder="sk-ant-…"
-            value={nuevaClave}
-            onChange={(e) => setNuevaClave(e.target.value)}
-            autoComplete="off"
-          />
-          <button
-            className="boton"
-            disabled={!nuevaClave.trim()}
-            onClick={async () => { await guardarClaveIA(nuevaClave); setClave(nuevaClave.trim()); setNuevaClave('') }}
-          >
-            Guardar clave
-          </button>
-        </>
-      ) : (
-        <>
-          <div className="fila">
-            <span>Clave guardada</span>
-            <button className="enlace" onClick={async () => { await borrarClaveIA(); setClave(undefined) }}>Borrar</button>
-          </div>
-          <textarea className="texto" rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} />
-          <label className="sub">
-            Foto opcional:{' '}
-            <input type="file" accept="image/*" onChange={(e) => setFoto(e.target.files?.[0])} />
-          </label>
-          <button className="boton" disabled={cargando} onClick={probar}>
-            {cargando ? 'Interpretando…' : 'Interpretar'}
-          </button>
-        </>
-      )}
-      {error && <p className="aviso">{error}</p>}
-      {res && (
-        <div className="resultado">
-          {res.datos.alimentos.length === 0 && <p className="sub">No se han reconocido alimentos.</p>}
-          {res.datos.alimentos.map((a, i) => (
-            <div className="fila" key={i}>
-              <span>{a.nombre}</span>
-              <span>
-                {Math.round(a.gramos)} {a.esBebida ? 'ml' : 'g'} <span className="sub">({a.confianza})</span>
-              </span>
-            </div>
-          ))}
-          <p className="pie">
-            {res.tokensEntrada + res.tokensSalida} tokens · ≈ {res.costeUSD.toFixed(5)} $ · {(res.ms / 1000).toFixed(1)} s
-          </p>
-        </div>
-      )}
     </section>
   )
 }
