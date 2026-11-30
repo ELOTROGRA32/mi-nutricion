@@ -818,3 +818,153 @@ h1 {
   color: var(--acento);
   font-weight: 700;
 }
+
+/* ── Añadir y ficha (fase 1, entrega 4) ── */
+.buscador {
+  font-size: 17px;
+}
+
+.resultados {
+  display: flex;
+  flex-direction: column;
+}
+
+.resultado {
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  background: none;
+  color: var(--texto);
+  font: inherit;
+  padding: 12px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resultado-datos {
+  font-size: 0.8rem;
+  color: var(--texto-2);
+}
+
+.ficha-nombre {
+  font-size: 1.2rem;
+}
+
+.ficha-cantidad {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.campo.cantidad {
+  margin-top: 0;
+  text-align: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  padding-right: 40px;
+}
+
+.paso {
+  height: 52px;
+  border: 0;
+  border-radius: 12px;
+  background: #2e2e2e;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+}
+
+.referencias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chip {
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: #1a1a1a;
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 8px 12px;
+}
+
+.ficha-valores {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+  gap: 6px;
+}
+
+.ficha-valores strong {
+  display: block;
+  font-size: 1.3rem;
+}
+
+.ficha-valores span {
+  font-size: 0.7rem;
+  color: var(--texto-2);
+}
+
+.barra-reparto {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+
+.detalles {
+  margin-top: 8px;
+}
+
+.detalles summary {
+  color: var(--acento);
+  padding: 8px 0;
+}
+
+/* Fila del diario con deslizar para eliminar */
+.entrada-contenedor {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--borde);
+  margin-top: 8px;
+}
+
+.entrada-contenedor .entrada {
+  position: relative;
+  background: var(--tarjeta);
+  border-top: 0;
+  margin-top: 0;
+  padding: 10px 0 8px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.entrada-contenedor.planificada .entrada {
+  opacity: 0.55;
+}
+
+.entrada-eliminar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 96px;
+  border: 0;
+  background: #c0392b;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+
+.boton-peligro {
+  background: #3a1d1a;
+  color: #ff8a80;
+}

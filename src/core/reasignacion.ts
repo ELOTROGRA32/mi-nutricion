@@ -146,3 +146,12 @@ export function objetivosAjustados(params: {
   }
   return res
 }
+
+/** Comida por defecto según la hora (RN-42). */
+export function comidaPorHora(minutos: number, franjas: Record<string, { inicio: number; fin: number }> = FRANJAS_DEFECTO): string {
+  for (const [id, f] of Object.entries(franjas)) {
+    if (minutos >= f.inicio && minutos < f.fin) return id
+    if (f.fin > 24 * 60 && minutos < f.fin - 24 * 60) return id // la cena sigue de madrugada
+  }
+  return 'desayuno'
+}

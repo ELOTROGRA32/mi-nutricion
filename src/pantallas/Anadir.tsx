@@ -1,0 +1,333 @@
+/** Añadir (P-04) y ficha de alimento (P-05): buscar, elegir los gramos y añadir en serie (ALI-02, ALI-04). */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { macrosEntrada } from '../core/dia'
+import { etiquetaFecha } from '../core/fechas'
+import { carbohidratosTotales, escalar, formatoNumero, mlAGramos, redondearGramos } from '../core/nutricion'
+import type { ComidaReparto } from '../core/objetivos'
+import { esLiquido, referenciasPara } from '../core/referencias'
+import { buscarAlimentos, cargarBaseAlimentos } from '../db/alimentos'
+import type { Alimento } from '../db/db'
+import { anadirEntrada, cantidadHabitual, eliminarEntrada } from '../db/diario'
+import { useAvisos } from '../ui/componentes'
+import { aNumero, Segmentado } from '../ui/formulario'
+
+const FUENTE: Record<string, string> = { bedca: 'BEDCA', off: 'Open Food Facts', usda: 'USDA', propio: 'Propio', ia_estimado: 'Estimado' }
+
+export default function Anadir({
+  comidaInicial,
+  fecha,
+  hoy,
+  reparto,
+  alCerrar,
+}: {
+  comidaInicial: string
+  fecha: string
+  hoy: string
+  reparto: ComidaReparto[]
+  alCerrar: () => void
+}) {
+  const [comidaId, setComidaId] = useState(comidaInicial)
+  const [q, setQ] = useState('')
+  const [resultados, setResultados] = useState<Alimento[]>([])
+  const [lista, setLista] = useState(false)
+  const [ficha, setFicha] = useState<Alimento>()
+  const [anadidos, setAnadidos] = useState(0)
+  const entrada = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    cargarBaseAlimentos().then(() => setLista(true))
+    entrada.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (!lista) return
+    let vigente = true
+    buscarAlimentos(q, 30).then((r) => vigente && setResultados(r.map((x) => x.item)))
+    return () => {
+      vigente = false
+    }
+  }, [q, lista])
+
+  if (ficha) {
+    return (
+      <FichaAlimento
+        alimento={ficha}
+        comidaId={comidaId}
+        reparto={reparto}
+        fecha={fecha}
+        hoy={hoy}
+        alCambiarComida={setComidaId}
+        alVolver={() => setFicha(undefined)}
+        alAnadido={() => {
+          setFicha(undefined)
+          setAnadidos((n) => n + 1)
+        }}
+      />
+    )
+  }
+
+  return (
+    <main className="pantalla">
+      <header className="pasos-cabecera">
+        <button className="enlace" onClick={alCerrar}>
+          ‹ {anadidos > 0 ? 'Hecho' : 'Cerrar'}
+        </button>
+        <span className="sub">{etiquetaFecha(fecha, hoy)}</span>
+      </header>
+      <Segmentado opciones={reparto.map((c) => ({ id: c.id, texto: c.nombre }))} valor={comidaId} alCambiar={setComidaId} />
+      <input
+        ref={entrada}
+        className="campo buscador"
+        type="search"
+        placeholder={lista ? 'Buscar alimento…' : 'Cargando la base de alimentos…'}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        disabled={!lista}
+        enterKeyHint="search"
+      />
+      {anadidos > 0 && <p className="pie">{anadidos} añadido{anadidos > 1 ? 's' : ''} en esta sesión</p>}
+      {q && lista && resultados.length === 0 && <p className="sub">Sin resultados. Pronto podrás crear el alimento o registrarlo a mano (entrega 6).</p>}
+      <div className="resultados">
+        {resultados.map((a) => (
+          <button
+            key={a.id}
+            className="resultado"
+            onClick={() => setFicha(a)}
+            aria-label={`${a.nombre}${a.marca ? `, ${a.marca}` : ""}, ${Math.round(a.nutrientes.kcal)} kcal por 100 gramos`}
+          >
+            <span className="resultado-nombre">
+              {a.nombre}
+              {a.marca && <span className="sub"> · {a.marca}</span>}
+            </span>
+            <span className="resultado-datos">
+              <strong>{formatoNumero(a.nutrientes.kcal)}</strong> kcal/100 g · {FUENTE[a.fuente] ?? a.fuente}
+            </span>
+          </button>
+        ))}
+      </div>
+    </main>
+  )
+}
+
+function FichaAlimento({
+  alimento,
+  comidaId,
+  reparto,
+  fecha,
+  hoy,
+  alCambiarComida,
+  alVolver,
+  alAnadido,
+}: {
+  alimento: Alimento
+  comidaId: string
+  reparto: ComidaReparto[]
+  fecha: string
+  hoy: string
+  alCambiarComida: (id: string) => void
+  alVolver: () => void
+  alAnadido: () => void
+}) {
+  const { avisar } = useAvisos()
+  const liquido = esLiquido(alimento.nombre, alimento.grupo)
+  const [unidad, setUnidad] = useState<'g' | 'ml'>(liquido ? 'ml' : 'g')
+  const [texto, setTexto] = useState('')
+  const refs = referenciasPara(alimento.nombre)
+
+  useEffect(() => {
+    cantidadHabitual(alimento.id, comidaId).then((h) => {
+      const inicial = h ?? refs[0]?.gramos ?? 100
+      setTexto(String(redondearGramos(inicial)).replace('.', ','))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alimento.id])
+
+  const cantidad = aNumero(texto)
+  const valida = cantidad !== undefined && cantidad > 0 && cantidad <= 5000
+  const gramos = valida ? (unidad === 'ml' ? mlAGramos(cantidad!, alimento.densidadGml ?? 1) : cantidad!) : 0
+  const n = useMemo(() => escalar(alimento.nutrientes, gramos), [alimento, gramos])
+  const m = macrosEntrada(n)
+  const p100 = alimento.nutrientes
+  const kcalMacros = p100.proteina * 4 + carbohidratosTotales(p100) * 4 + p100.grasa * 9 || 1
+  const pct = {
+    p: (p100.proteina * 4 * 100) / kcalMacros,
+    c: (carbohidratosTotales(p100) * 4 * 100) / kcalMacros,
+    g: (p100.grasa * 9 * 100) / kcalMacros,
+  }
+
+  const anadir = async () => {
+    if (!valida) return
+    const e = await anadirEntrada({ alimento, cantidad: cantidad!, unidad, comidaId, fecha, origen: 'busqueda' })
+    const nombreComida = reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId
+    avisar(
+      `Añadido a ${nombreComida} · ${formatoNumero(m.kcal)} kcal · P ${formatoNumero(m.proteina)} · C ${formatoNumero(m.carbohidratos)} · G ${formatoNumero(m.grasa)}`,
+      () => eliminarEntrada(e.id),
+    )
+    alAnadido()
+  }
+
+  return (
+    <main className="pantalla">
+      <header className="pasos-cabecera">
+        <button className="enlace" onClick={alVolver}>
+          ‹ Resultados
+        </button>
+        <span className="sub">{etiquetaFecha(fecha, hoy)}</span>
+      </header>
+
+      <section className="tarjeta">
+        <h2 className="ficha-nombre">{alimento.nombre}</h2>
+        <p className="sub">
+          {alimento.marca ? `${alimento.marca} · ` : ''}
+          Fuente: {FUENTE[alimento.fuente] ?? alimento.fuente} · {alimento.completitud} nutrientes con dato
+        </p>
+        <div className="ficha-cantidad">
+          <button className="paso" onClick={() => setTexto(String(Math.max(0, (cantidad ?? 0) - 10)))} aria-label="Restar 10">
+            −10
+          </button>
+          <span className="campo-con-unidad">
+            <input
+              className="campo cantidad"
+              inputMode="decimal"
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              aria-label="Cantidad"
+            />
+            <span className="unidad">{unidad}</span>
+          </span>
+          <button className="paso" onClick={() => setTexto(String((cantidad ?? 0) + 10))} aria-label="Sumar 10">
+            +10
+          </button>
+        </div>
+        {liquido && (
+          <Segmentado
+            opciones={[
+              { id: 'ml', texto: 'ml' },
+              { id: 'g', texto: 'g' },
+            ]}
+            valor={unidad}
+            alCambiar={setUnidad}
+          />
+        )}
+        {refs.length > 0 && (
+          <div className="referencias">
+            {refs.map((r) => (
+              <button key={r.etiqueta} className="chip" onClick={() => setTexto(String(r.gramos))}>
+                {r.etiqueta} ≈ {r.gramos} {unidad}
+              </button>
+            ))}
+          </div>
+        )}
+        {!valida && texto !== '' && <p className="campo-error">Cantidad entre 0 y 5000</p>}
+      </section>
+
+      <section className="tarjeta">
+        <div className="ficha-valores">
+          <div>
+            <strong>{formatoNumero(m.kcal)}</strong>
+            <span>kcal</span>
+          </div>
+          <div>
+            <strong>{formatoNumero(m.proteina, 1)}</strong>
+            <span>proteínas</span>
+          </div>
+          <div>
+            <strong>{formatoNumero(m.carbohidratos, 1)}</strong>
+            <span>carbohidratos</span>
+          </div>
+          <div>
+            <strong>{formatoNumero(m.grasa, 1)}</strong>
+            <span>grasas</span>
+          </div>
+        </div>
+        <div className="barra-reparto" aria-label="Reparto de las kcal">
+          <span style={{ width: `${pct.p}%`, background: '#7cb7ff' }} />
+          <span style={{ width: `${pct.c}%`, background: 'var(--acento)' }} />
+          <span style={{ width: `${pct.g}%`, background: '#ff9f6b' }} />
+        </div>
+        <p className="pie">
+          P {formatoNumero(pct.p)} % · C {formatoNumero(pct.c)} % · G {formatoNumero(pct.g)} % de las kcal · por 100 g: {formatoNumero(p100.kcal)} kcal
+        </p>
+        <details className="detalles">
+          <summary>Más nutrientes (por la cantidad elegida)</summary>
+          <FilaN nombre="Fibra" v={n.fibra} u="g" />
+          <FilaN nombre="Azúcares" v={n.azucares} u="g" />
+          <FilaN nombre="Grasas saturadas" v={n.saturadas} u="g" />
+          <FilaN nombre="Sal" v={n.sal} u="g" />
+          {n.micros &&
+            Object.entries(n.micros).map(([k, v]) => <FilaN key={k} nombre={NOMBRES_MICRO[k] ?? k} v={v} u={UNIDAD_MICRO[k] ?? ''} />)}
+          {alimento.fuente === 'bedca' && <p className="pie">Fuente: BEDCA (AESAN). Los nutrientes sin dato no se muestran.</p>}
+          {alimento.fuente === 'off' && <p className="pie">© Open Food Facts contributors</p>}
+        </details>
+      </section>
+
+      <section className="tarjeta">
+        <Segmentado opciones={reparto.map((c) => ({ id: c.id, texto: c.nombre }))} valor={comidaId} alCambiar={alCambiarComida} />
+        <button className="boton" disabled={!valida} onClick={anadir}>
+          Añadir {valida ? `${formatoNumero(redondearGramos(cantidad!), cantidad! < 10 ? 1 : 0)} ${unidad}` : ''} a {reparto.find((c) => c.id === comidaId)?.nombre}
+        </button>
+      </section>
+    </main>
+  )
+}
+
+function FilaN({ nombre, v, u }: { nombre: string; v: number | undefined; u: string }) {
+  if (v === undefined) return null
+  return (
+    <div className="fila">
+      <span>{nombre}</span>
+      <span>
+        {formatoNumero(v, v < 10 ? 1 : 0)} {u}
+      </span>
+    </div>
+  )
+}
+
+const NOMBRES_MICRO: Record<string, string> = {
+  agua: 'Agua',
+  colesterol: 'Colesterol',
+  monoinsaturadas: 'Grasas monoinsaturadas',
+  poliinsaturadas: 'Grasas poliinsaturadas',
+  calcio: 'Calcio',
+  hierro: 'Hierro',
+  potasio: 'Potasio',
+  magnesio: 'Magnesio',
+  zinc: 'Zinc',
+  fosforo: 'Fósforo',
+  yodo: 'Yodo',
+  selenio: 'Selenio',
+  vitaminaA: 'Vitamina A',
+  vitaminaD: 'Vitamina D',
+  vitaminaE: 'Vitamina E',
+  vitaminaC: 'Vitamina C',
+  vitaminaB6: 'Vitamina B6',
+  vitaminaB12: 'Vitamina B12',
+  folato: 'Folato',
+  tiamina: 'Tiamina (B1)',
+  riboflavina: 'Riboflavina (B2)',
+  niacina: 'Niacina (B3)',
+}
+const UNIDAD_MICRO: Record<string, string> = {
+  agua: 'g',
+  monoinsaturadas: 'g',
+  poliinsaturadas: 'g',
+  colesterol: 'mg',
+  calcio: 'mg',
+  hierro: 'mg',
+  potasio: 'mg',
+  magnesio: 'mg',
+  zinc: 'mg',
+  fosforo: 'mg',
+  yodo: 'µg',
+  selenio: 'µg',
+  vitaminaA: 'µg',
+  vitaminaD: 'µg',
+  vitaminaE: 'mg',
+  vitaminaC: 'mg',
+  vitaminaB6: 'mg',
+  vitaminaB12: 'µg',
+  folato: 'µg',
+  tiamina: 'mg',
+  riboflavina: 'mg',
+  niacina: 'mg',
+}

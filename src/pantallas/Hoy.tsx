@@ -1,14 +1,15 @@
 /** Pantalla «Hoy» (P-02, ALI-01, NUT-05, NUT-06) y calendario (P-03). */
 import { useEffect, useMemo, useState } from 'react'
-import { estadoPunto, macrosEntrada, resumirDia, type ComidaDelDia, type EstadoPunto } from '../core/dia'
+import { estadoPunto, resumirDia, type ComidaDelDia, type EntradaResumen, type EstadoPunto } from '../core/dia'
 import { aISO, cuadriculaMes, deISO, etiquetaFecha, minutosDelDia, nombreDiaCorto, nombreMes, relacionConHoy, semanaDe, sumarDias } from '../core/fechas'
-import { formatoNumero, redondearGramos } from '../core/nutricion'
+import { formatoNumero } from '../core/nutricion'
 import type { ObjetivoMacros } from '../core/objetivos'
 import type { Perfil } from '../core/plan'
 import { entradasDelDia, kcalPorDia, useConsulta } from '../db/diario'
 import { historialObjetivos, leerReasignacion, leerReparto } from '../db/perfil'
 import type { Objetivo } from '../db/db'
 import { HojaInferior } from '../ui/componentes'
+import { FilaEntrada, HojaEditarEntrada } from './EntradaDiario'
 
 function useAhora() {
   const [ahora, setAhora] = useState(() => new Date())
@@ -29,6 +30,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
   const hoy = aISO(ahora)
   const [fecha, setFecha] = useState(hoy)
   const [calendario, setCalendario] = useState(false)
+  const [editando, setEditando] = useState<EntradaResumen | null>(null)
 
   const historial = useConsulta(() => historialObjetivos(), [])
   const reparto = useConsulta(() => leerReparto(), [])
@@ -125,10 +127,12 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
           </section>
 
           {resumen.comidas.map((c) => (
-            <TarjetaComida key={c.id} c={c} alAnadir={() => alAnadir(c.id, fecha)} />
+            <TarjetaComida key={c.id} c={c} alAnadir={() => alAnadir(c.id, fecha)} alEditar={setEditando} />
           ))}
         </>
       )}
+
+      {reparto && <HojaEditarEntrada e={editando} reparto={reparto} alCerrar={() => setEditando(null)} />}
 
       <Calendario
         abierto={calendario}
@@ -190,7 +194,7 @@ function BarraMacro({ nombre, c, o }: { nombre: string; c: number; o: number }) 
   )
 }
 
-function TarjetaComida({ c, alAnadir }: { c: ComidaDelDia; alAnadir: () => void }) {
+function TarjetaComida({ c, alAnadir, alEditar }: { c: ComidaDelDia; alAnadir: () => void; alEditar: (e: EntradaResumen) => void }) {
   return (
     <section className={`tarjeta comida ${c.terminada ? 'terminada' : ''}`}>
       <div className="comida-cabecera">
@@ -211,22 +215,9 @@ function TarjetaComida({ c, alAnadir }: { c: ComidaDelDia; alAnadir: () => void 
           ＋
         </button>
       </div>
-      {c.entradas.map((e) => {
-        const m = macrosEntrada(e.nutrientes)
-        return (
-          <div className={`entrada ${e.estado === 'planificada' ? 'planificada' : ''}`} key={e.id}>
-            <div className="entrada-fila">
-              <span className="entrada-nombre">{e.nombre}</span>
-              <span>
-                {formatoNumero(redondearGramos(e.cantidad), e.cantidad < 10 ? 1 : 0)} {e.unidad}
-              </span>
-            </div>
-            <div className="sub">
-              {formatoNumero(m.kcal)} kcal · P {formatoNumero(m.proteina, 1)} g · C {formatoNumero(m.carbohidratos, 1)} g · G {formatoNumero(m.grasa, 1)} g
-            </div>
-          </div>
-        )
-      })}
+      {c.entradas.map((e) => (
+        <FilaEntrada key={e.id} e={e} alTocar={() => alEditar(e)} />
+      ))}
     </section>
   )
 }

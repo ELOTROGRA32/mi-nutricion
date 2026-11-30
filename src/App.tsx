@@ -2,11 +2,15 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Perfil } from './core/plan'
 import { cargarBaseAlimentos } from './db/alimentos'
 import { db, pedirAlmacenamientoPersistente } from './db/db'
-import { leerPerfil } from './db/perfil'
+import { leerPerfil, leerReparto } from './db/perfil'
+import { useConsulta } from './db/diario'
+import { aISO, minutosDelDia } from './core/fechas'
+import { comidaPorHora } from './core/reasignacion'
+import Anadir from './pantallas/Anadir'
 import Hoy from './pantallas/Hoy'
 import MiObjetivo from './pantallas/MiObjetivo'
 import Onboarding from './pantallas/Onboarding'
-import { BarraInferior, ProveedorAvisos, useAvisos, type Seccion } from './ui/componentes'
+import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
 
@@ -30,15 +34,23 @@ export default function App() {
   return <ProveedorAvisos>{perfil === null ? <Onboarding alTerminar={setPerfil} /> : <Principal perfil={perfil} alCambiarPerfil={setPerfil} />}</ProveedorAvisos>
 }
 
-type Vista = { tipo: 'seccion' } | { tipo: 'perfil' } | { tipo: 'estado' } | { tipo: 'pruebas' }
+type Vista = { tipo: 'seccion' } | { tipo: 'perfil' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
 
 function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfil: (p: Perfil) => void }) {
-  const { avisar } = useAvisos()
   const [seccion, setSeccion] = useState<Seccion>('hoy')
   const [vista, setVista] = useState<Vista>({ tipo: 'seccion' })
   const volver = () => setVista({ tipo: 'seccion' })
+  const reparto = useConsulta(() => leerReparto(), [])
+  const anadirAhora = () => {
+    const ahora = new Date()
+    setVista({ tipo: 'anadir', comidaId: comidaPorHora(minutosDelDia(ahora)), fecha: aISO(ahora) })
+  }
 
-  if (vista.tipo !== 'seccion') {
+  if (vista.tipo === 'anadir' && reparto) {
+    return <Anadir comidaInicial={vista.comidaId} fecha={vista.fecha} hoy={aISO(new Date())} reparto={reparto} alCerrar={volver} />
+  }
+
+  if (vista.tipo !== 'seccion' && vista.tipo !== 'anadir') {
     return (
       <main className="pantalla">
         <header className="pasos-cabecera">
@@ -64,7 +76,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
         <Hoy
           perfil={perfil}
           alAbrirPerfil={() => setVista({ tipo: 'perfil' })}
-          alAnadir={() => avisar('Añadir alimentos llega en la entrega 4')}
+          alAnadir={(comidaId, fecha) => setVista({ tipo: 'anadir', comidaId, fecha })}
         />
       )}
       {seccion === 'plan' && <Proximamente titulo="Plan" texto="Planificador de menús y lista de la compra (fase 3)." />}
@@ -87,7 +99,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
         </>
       )}
       <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
-      <BarraInferior activa={seccion} alCambiar={setSeccion} alAnadir={() => avisar('Añadir alimentos llega en la entrega 4')} />
+      <BarraInferior activa={seccion} alCambiar={setSeccion} alAnadir={anadirAhora} />
     </main>
   )
 }
