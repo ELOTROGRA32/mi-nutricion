@@ -1321,3 +1321,61 @@ select.campo {
   border-color: var(--acento);
   color: var(--acento);
 }
+
+/* ── Gráfica de calorías y proteína por día ── */
+.grafica-peso .barra-dia {
+  fill: var(--acento);
+  opacity: 0.85;
+}
+
+.grafica-peso .barra-dia.activa {
+  opacity: 1;
+}
+
+.grafica-peso .banda-objetivo {
+  fill: #ffffff;
+  opacity: 0.07;
+}
+
+.grafica-peso .linea-objetivo {
+  stroke: var(--texto);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.8rem;
+  color: var(--texto-2);
+  margin-top: 6px;
+}
+
+.leyenda i {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.muestra-barra {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--acento);
+}
+
+.muestra-linea {
+  width: 14px;
+  border-top: 2px dashed var(--texto);
+}
+
+.muestra-banda {
+  width: 14px;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.grafica-peso .barra-dia.en-curso {
+  opacity: 0.4;
+}

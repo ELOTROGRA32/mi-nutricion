@@ -313,3 +313,19 @@ export async function anadirManual(d: DatosManual, destino: Destino, base: Nutri
   await base.entradas.add(e)
   return e
 }
+
+/** Totales por día (kcal y macros) de las entradas comidas, para las gráficas de Progreso. */
+export async function totalesPorDia(desde: string, hasta: string, base: NutricionDB = db): Promise<Record<string, { kcal: number; proteina: number; carbohidratos: number; grasa: number }>> {
+  const lista = await base.entradas.where('fecha').between(desde, hasta, true, true).toArray()
+  const res: Record<string, { kcal: number; proteina: number; carbohidratos: number; grasa: number }> = {}
+  for (const e of lista) {
+    if (e.borradoEn || e.estado !== 'comida') continue
+    const m = macrosEntrada(e.nutrientes)
+    const r = (res[e.fecha] ??= { kcal: 0, proteina: 0, carbohidratos: 0, grasa: 0 })
+    r.kcal += m.kcal
+    r.proteina += m.proteina
+    r.carbohidratos += m.carbohidratos
+    r.grasa += m.grasa
+  }
+  return res
+}
