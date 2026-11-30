@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Caché de la descarga de BEDCA
+scripts/.cache-bedca

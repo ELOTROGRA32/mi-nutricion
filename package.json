@@ -1,7 +1,7 @@
 {
   "name": "mi-nutricion",
   "private": true,
-  "version": "0.0.3",
+  "version": "0.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons": "pwa-assets-generator"
+    "icons": "pwa-assets-generator",
+    "importar:bedca": "node scripts/importar-bedca.mjs"
   },
   "dependencies": {
     "barcode-detector": "^3.2.5",

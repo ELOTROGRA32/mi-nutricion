@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { BarraInferior, HojaInferior, Tarjeta, useAvisos, type Seccion } from '../ui/componentes'
 import { buscarEnOpenFoodFacts, crearDetector, type ProductoOFF } from './escaner'
 
 /** Fase 0: pruebas técnicas en el iPhone (escáner y voz). La IA se descartó (D14). */
@@ -7,6 +8,7 @@ export default function Pruebas() {
     <>
       <PruebaEscaner />
       <PruebaVoz />
+      <PruebaComponentes />
     </>
   )
 }
@@ -221,5 +223,46 @@ function PruebaVoz() {
       />
       {error && <p className="aviso">{error}</p>}
     </section>
+  )
+}
+
+/** Muestra del sistema de diseño básico (fase 0). */
+function PruebaComponentes() {
+  const { avisar } = useAvisos()
+  const [hoja, setHoja] = useState(false)
+  const [barra, setBarra] = useState(false)
+  const [seccion, setSeccion] = useState<Seccion>('hoy')
+  const [contador, setContador] = useState(3)
+
+  return (
+    <Tarjeta titulo="3 · Componentes de diseño">
+      <p className="sub">Elementos que usará la app en la fase 1.</p>
+      <button className="boton" onClick={() => setHoja(true)}>Abrir hoja inferior</button>
+      <button
+        className="boton"
+        onClick={() => {
+          const antes = contador
+          setContador(antes - 1)
+          avisar(`Elemento eliminado (quedan ${antes - 1})`, () => setContador(antes))
+        }}
+      >
+        Borrar un elemento (con Deshacer) · {contador}
+      </button>
+      <button className="boton" onClick={() => setBarra((b) => !b)}>
+        {barra ? 'Ocultar' : 'Mostrar'} barra inferior
+      </button>
+      <HojaInferior abierta={hoja} titulo="Editar entrada" alCerrar={() => setHoja(false)}>
+        <div className="fila"><span>Pan integral</span><span>40 g</span></div>
+        <p className="sub">101 kcal · P 4,8 g · C 17,2 g · G 1,6 g</p>
+        <button className="boton" onClick={() => setHoja(false)}>Guardar</button>
+      </HojaInferior>
+      {barra && (
+        <BarraInferior
+          activa={seccion}
+          alCambiar={setSeccion}
+          alAnadir={() => avisar('Aquí se abrirá «Añadir»')}
+        />
+      )}
+    </Tarjeta>
   )
 }

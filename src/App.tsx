@@ -3,6 +3,7 @@ import { formatoNumero } from './core/nutricion'
 import { bmrMifflin, calcularMacros, calcularObjetivoKcal, PAL } from './core/objetivos'
 import { db, pedirAlmacenamientoPersistente } from './db/db'
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
+import { ProveedorAvisos } from './ui/componentes'
 
 /**
  * Fase 0: pantallas de comprobación técnica en el iPhone.
@@ -11,6 +12,7 @@ const Pruebas = lazy(() => import('./pruebas/Pruebas'))
 export default function App() {
   const [pestana, setPestana] = useState<'estado' | 'pruebas'>('estado')
   return (
+    <ProveedorAvisos>
     <main className="pantalla">
       <header className="cabecera">
         <img src="./pwa-192x192.png" alt="" />
@@ -36,6 +38,7 @@ export default function App() {
       )}
       <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
     </main>
+    </ProveedorAvisos>
   )
 }
 
