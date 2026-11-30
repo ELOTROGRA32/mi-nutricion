@@ -77,12 +77,27 @@ export interface Favorito extends Auditoria {
   orden: number;
 }
 
+/** Versión del objetivo nutricional vigente desde una fecha (RN-14). */
+export interface Objetivo extends Auditoria {
+  id: string
+  vigenteDesde: string // AAAA-MM-DD
+  kcal: number
+  proteina: number
+  grasa: number
+  carbohidratos: number
+  fibra: number
+  preset: string
+  personalizado: boolean
+  origen: 'calculo' | 'manual' | 'checkin' | 'importado'
+  desglose?: { formula: string; bmr: number; pal: number; tdee: number; ajuste: number; ritmo: number }
+}
+
 export interface KV {
   clave: string;
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 1;
+export const VERSION_ESQUEMA = 2;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -90,13 +105,14 @@ export class NutricionDB extends Dexie {
   dias!: EntityTable<DiaDiario, 'fecha'>;
   pesos!: EntityTable<RegistroPeso, 'id'>;
   usos!: EntityTable<UsoAlimento, 'id'>;
-  favoritos!: EntityTable<Favorito, 'id'>;
+  favoritos!: EntityTable<Favorito, 'id'>
+  objetivos!: EntityTable<Objetivo, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
   constructor(nombre = 'nutricion') {
     super(nombre);
-    this.version(VERSION_ESQUEMA).stores({
+    this.version(1).stores({
       alimentos: 'id, nombreNormalizado, codigoBarras, fuente',
       entradas: 'id, fecha, [fecha+comidaId], alimentoId',
       dias: 'fecha',
@@ -104,6 +120,10 @@ export class NutricionDB extends Dexie {
       usos: '++id, [alimentoId+fechaHora], [comidaId+fechaHora]',
       favoritos: 'id, orden',
       ajustes: 'clave',
+    })
+    // v2 (fase 1, entrega 2): historial de objetivos
+    this.version(2).stores({
+      objetivos: 'id, vigenteDesde',
     });
   }
 }

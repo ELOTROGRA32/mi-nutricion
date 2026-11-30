@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { formatoNumero } from './core/nutricion'
-import { bmrMifflin, calcularMacros, calcularObjetivoKcal, PAL } from './core/objetivos'
 import { cargarBaseAlimentos } from './db/alimentos'
 import { db, pedirAlmacenamientoPersistente } from './db/db'
+import { leerPerfil } from './db/perfil'
+import type { Perfil } from './core/plan'
+import MiObjetivo from './pantallas/MiObjetivo'
+import Onboarding from './pantallas/Onboarding'
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
 import { ProveedorAvisos } from './ui/componentes'
 
@@ -11,34 +13,49 @@ import { ProveedorAvisos } from './ui/componentes'
  * Se sustituirán por "Hoy" en la fase 1.
  */
 export default function App() {
-  const [pestana, setPestana] = useState<'estado' | 'pruebas'>('estado')
+  const [perfil, setPerfil] = useState<Perfil | null | undefined>(undefined)
+  const [pestana, setPestana] = useState<'objetivo' | 'estado' | 'pruebas'>('objetivo')
+
+  useEffect(() => {
+    leerPerfil().then((p) => setPerfil(p ?? null))
+  }, [])
+
+  if (perfil === undefined) return <main className="pantalla"><p className="sub">Cargando…</p></main>
+
   return (
     <ProveedorAvisos>
-    <main className="pantalla">
-      <header className="cabecera">
-        <img src="./pwa-192x192.png" alt="" />
-        <div>
-          <h1>Mi Nutrición</h1>
-          <p className="sub">Fase 0 · comprobaciones técnicas</p>
-        </div>
-      </header>
-      <nav className="pestanas">
-        <button className={pestana === 'estado' ? 'activa' : ''} onClick={() => setPestana('estado')}>
-          Estado
-        </button>
-        <button className={pestana === 'pruebas' ? 'activa' : ''} onClick={() => setPestana('pruebas')}>
-          Pruebas
-        </button>
-      </nav>
-      {pestana === 'estado' ? (
-        <Estado />
+      {perfil === null ? (
+        <Onboarding alTerminar={setPerfil} />
       ) : (
-        <Suspense fallback={<p className="sub">Cargando pruebas…</p>}>
-          <Pruebas />
-        </Suspense>
+        <main className="pantalla">
+          <header className="cabecera">
+            <img src="./pwa-192x192.png" alt="" />
+            <div>
+              <h1>Mi Nutrición</h1>
+              <p className="sub">Fase 1 · en construcción</p>
+            </div>
+          </header>
+          <nav className="pestanas">
+            <button className={pestana === 'objetivo' ? 'activa' : ''} onClick={() => setPestana('objetivo')}>
+              Objetivo
+            </button>
+            <button className={pestana === 'estado' ? 'activa' : ''} onClick={() => setPestana('estado')}>
+              Estado
+            </button>
+            <button className={pestana === 'pruebas' ? 'activa' : ''} onClick={() => setPestana('pruebas')}>
+              Pruebas
+            </button>
+          </nav>
+          {pestana === 'objetivo' && <MiObjetivo perfil={perfil} alCambiarPerfil={setPerfil} />}
+          {pestana === 'estado' && <Estado />}
+          {pestana === 'pruebas' && (
+            <Suspense fallback={<p className="sub">Cargando pruebas…</p>}>
+              <Pruebas />
+            </Suspense>
+          )}
+          <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
+        </main>
       )}
-      <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
-    </main>
     </ProveedorAvisos>
   )
 }
@@ -89,17 +106,6 @@ function Comprobacion({ ok, si, no }: { ok: boolean | null | undefined; si: stri
 function Estado() {
   const { instalada, enLinea, persistente, aperturas, alimentos } = useEstado()
 
-  // Ejemplo de cálculo (prueba del motor): hombre, 30 años, 180 cm, 80 kg, perder 0,5 %/semana.
-  const bmr = bmrMifflin('H', 80, 180, 30)
-  const obj = calcularObjetivoKcal({
-    bmr,
-    pal: PAL.fijo.ligero,
-    tipo: 'perder',
-    ritmoPctSemana: 0.5,
-    pesoKg: 80,
-    seguridad: { edad: 30 },
-  })
-  const macros = calcularMacros({ kcal: obj.kcal, pesoKg: 80, alturaCm: 180, preset: 'equilibrado' })
 
   return (
     <>
@@ -127,26 +133,6 @@ function Estado() {
         </div>
       </section>
 
-      <section className="tarjeta">
-        <h2>Prueba del motor de cálculo</h2>
-        <p className="sub">Ejemplo: hombre, 30 años, 180 cm, 80 kg, perder 0,5 % por semana</p>
-        <div className="grande">{formatoNumero(obj.kcal)} kcal</div>
-        <p className="sub">
-          Metabolismo basal {formatoNumero(bmr)} · gasto total {formatoNumero(obj.tdee)} · déficit{' '}
-          {formatoNumero(-obj.ajuste)}
-        </p>
-        <div className="macros">
-          <div>
-            {formatoNumero(macros.proteina)} g<span>Proteínas</span>
-          </div>
-          <div>
-            {formatoNumero(macros.carbohidratos)} g<span>Carbohidratos</span>
-          </div>
-          <div>
-            {formatoNumero(macros.grasa)} g<span>Grasas</span>
-          </div>
-        </div>
-      </section>
     </>
   )
 }

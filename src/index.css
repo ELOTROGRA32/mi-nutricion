@@ -339,3 +339,173 @@ h1 {
     opacity: 0;
   }
 }
+
+/* ── Formularios y onboarding (fase 1, entrega 2) ── */
+.campo-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.campo-etiqueta {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.campo-grupo .campo {
+  margin-top: 0;
+}
+
+.campo-ayuda {
+  font-size: 0.8rem;
+  color: var(--texto-2);
+}
+
+.campo-error {
+  font-size: 0.8rem;
+  color: #ff8a80;
+}
+
+.campo-con-unidad {
+  position: relative;
+  display: block;
+}
+
+.campo-con-unidad .unidad {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--texto-2);
+  pointer-events: none;
+}
+
+.segmentado {
+  display: flex;
+  gap: 4px;
+  background: #161616;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.segmentado button {
+  flex: 1;
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 6px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.segmentado button.activa {
+  background: var(--acento);
+  color: #111;
+  font-weight: 700;
+}
+
+.opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.opcion {
+  text-align: left;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #161616;
+  color: var(--texto);
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.opcion.activa {
+  border-color: var(--acento);
+  background: #2a2510;
+}
+
+.opcion-titulo {
+  font-weight: 600;
+}
+
+.opcion-desc {
+  font-size: 0.85rem;
+  color: var(--texto-2);
+}
+
+.casilla {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-top: 1px solid var(--borde);
+}
+
+.casilla input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--acento);
+  flex-shrink: 0;
+}
+
+.deslizador {
+  width: 100%;
+  accent-color: var(--acento);
+}
+
+.pasos-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pasos-barra {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.pasos-barra span {
+  height: 4px;
+  border-radius: 2px;
+  background: #333;
+}
+
+.pasos-barra span.hecho {
+  background: var(--acento);
+}
+
+.boton-fijo {
+  position: sticky;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 24px rgba(18, 18, 18, 0.9);
+}
+
+.boton-secundario {
+  background: #2e2e2e;
+  color: var(--texto);
+}
+
+.centrado {
+  text-align: center;
+}
+
+.fila-desglose {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.fila-desglose strong {
+  white-space: nowrap;
+}
+
+.objetivo-principal {
+  text-align: center;
+}
