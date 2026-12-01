@@ -1,5 +1,8 @@
-/** Sesiones de entrenamiento (ENT-01…04) y preferencia del factor de compensación (RN-74). */
-import { FACTOR_DEFECTO, FACTOR_MAX, FACTOR_MIN, kcalNetas, metDeSesion, type DatosSesion } from '../core/entreno'
+/**
+ * Sesiones de entrenamiento (D16: partido, correr, bici y Speediance) y prudencia de la estimación.
+ * Las kcal que cuentan son las escritas a mano o, si no, la estimación prudente guardada.
+ */
+import { ACTIVIDADES, FACTOR_DEFECTO, FACTOR_MAX, FACTOR_MIN, kcalNetas, kcalPrudentes, metDe, type ActividadId } from '../core/entreno'
 import { ahoraISO, db, type NutricionDB, type SesionEntreno } from './db'
 import { leerPerfil } from './perfil'
 
@@ -11,7 +14,7 @@ export async function leerFactor(base: NutricionDB = db): Promise<number> {
 }
 
 export async function guardarFactor(factor: number, base: NutricionDB = db): Promise<void> {
-  if (factor < FACTOR_MIN || factor > FACTOR_MAX) throw new RangeError('El factor debe estar entre el 50 % y el 100 %')
+  if (factor < FACTOR_MIN || factor > FACTOR_MAX) throw new RangeError('Debe estar entre el 50 % y el 100 %')
   await base.ajustes.put({ clave: CLAVE_FACTOR, valor: factor })
 }
 
@@ -22,32 +25,48 @@ export async function pesoParaFecha(fecha: string, base: NutricionDB = db): Prom
   return (await leerPerfil(base))?.pesoKg ?? 70
 }
 
-export interface NuevaSesion extends DatosSesion {
+/** kcal que cuentan para el objetivo: las manuales, si no la estimación prudente (las de la v0.12.0, al 75 %). */
+export function kcalContadas(s: Pick<SesionEntreno, 'kcalManual' | 'kcalEstimadas' | 'kcalNetas'>): number {
+  return s.kcalManual ?? s.kcalEstimadas ?? kcalPrudentes(s.kcalNetas, FACTOR_DEFECTO)
+}
+
+export interface NuevaSesion {
   fecha: string
-  rpe?: number
+  actividad: ActividadId
+  minutos: number
+  distanciaKm?: number
+  /** kcal a mano (undefined = usar la estimación). */
+  kcalManual?: number
   notas?: string
 }
 
-function calcular(s: NuevaSesion, pesoKg: number) {
-  const met = metDeSesion(s)
-  return { met, pesoKg, kcalNetas: kcalNetas(met, pesoKg, s.minutos) }
+/** Estimación de una sesión antes de guardarla (para mostrarla en vivo). */
+export function estimar(actividad: ActividadId, minutos: number, distanciaKm: number | undefined, pesoKg: number, factor: number) {
+  const met = metDe(actividad, minutos, ACTIVIDADES[actividad].conDistancia ? distanciaKm : undefined)
+  const netas = kcalNetas(met, pesoKg, minutos)
+  return { met, netas, prudentes: kcalPrudentes(netas, factor) }
 }
 
 function validar(s: NuevaSesion) {
   if (!(s.minutos > 0 && s.minutos <= 600)) throw new RangeError('La duración debe estar entre 1 y 600 minutos')
   if (s.distanciaKm !== undefined && !(s.distanciaKm > 0 && s.distanciaKm < 400)) throw new RangeError('Distancia no válida')
-  if (s.rpe !== undefined && !(s.rpe >= 1 && s.rpe <= 10)) throw new RangeError('El esfuerzo va de 1 a 10')
+  if (s.kcalManual !== undefined && !(s.kcalManual >= 0 && s.kcalManual <= 5000)) throw new RangeError('Las kcal deben estar entre 0 y 5000')
 }
 
-/** Quita los campos que no aplican al tipo (p. ej. distancia en fútbol). */
-function limpiar(s: NuevaSesion): Omit<SesionEntreno, 'id' | 'met' | 'pesoKg' | 'kcalNetas' | 'creadoEn' | 'actualizadoEn'> {
+async function construir(s: NuevaSesion, base: NutricionDB) {
+  const peso = await pesoParaFecha(s.fecha, base)
+  const { met, netas, prudentes } = estimar(s.actividad, s.minutos, s.distanciaKm, peso, await leerFactor(base))
+  const forma = s.actividad === 'partido' ? { tipo: 'futbol' as const, modalidad: 'partido' as const } : s.actividad === 'speediance' ? { tipo: 'fuerza' as const, subtipo: 'speediance' } : { tipo: 'cardio' as const, subtipo: s.actividad }
   return {
     fecha: s.fecha,
-    tipo: s.tipo,
+    ...forma,
     minutos: s.minutos,
-    ...(s.tipo === 'futbol' ? { modalidad: s.modalidad ?? 'partido', ...(s.rpe ? { rpe: s.rpe } : {}) } : {}),
-    ...(s.tipo === 'cardio' ? { subtipo: s.subtipo ?? 'correr', intensidad: s.intensidad ?? 'moderada', ...(s.distanciaKm ? { distanciaKm: s.distanciaKm } : {}) } : {}),
-    ...(s.tipo === 'fuerza' ? { intensidad: s.intensidad ?? 'moderada' } : {}),
+    ...(ACTIVIDADES[s.actividad].conDistancia && s.distanciaKm ? { distanciaKm: s.distanciaKm } : {}),
+    met,
+    pesoKg: peso,
+    kcalNetas: netas,
+    kcalEstimadas: prudentes,
+    ...(s.kcalManual !== undefined ? { kcalManual: Math.round(s.kcalManual) } : {}),
     ...(s.notas?.trim() ? { notas: s.notas.trim() } : {}),
   }
 }
@@ -55,18 +74,17 @@ function limpiar(s: NuevaSesion): Omit<SesionEntreno, 'id' | 'met' | 'pesoKg' | 
 export async function registrarSesion(s: NuevaSesion, base: NutricionDB = db): Promise<SesionEntreno> {
   validar(s)
   const t = ahoraISO()
-  const sesion: SesionEntreno = { id: crypto.randomUUID(), ...limpiar(s), ...calcular(s, await pesoParaFecha(s.fecha, base)), creadoEn: t, actualizadoEn: t }
+  const sesion: SesionEntreno = { id: crypto.randomUUID(), ...(await construir(s, base)), creadoEn: t, actualizadoEn: t }
   await base.entrenos.add(sesion)
   return sesion
 }
 
-/** Sustituye los datos de una sesión (recalcula el MET y las kcal con el peso de la nueva fecha). */
+/** Sustituye los datos de una sesión (recalcula la estimación con el peso de su fecha). */
 export async function actualizarSesion(id: string, s: NuevaSesion, base: NutricionDB = db): Promise<void> {
   validar(s)
   const previa = await base.entrenos.get(id)
   if (!previa) throw new Error('La sesión no existe')
-  const nueva: SesionEntreno = { id, ...limpiar(s), ...calcular(s, await pesoParaFecha(s.fecha, base)), creadoEn: previa.creadoEn, actualizadoEn: ahoraISO() }
-  await base.entrenos.put(nueva)
+  await base.entrenos.put({ id, ...(await construir(s, base)), creadoEn: previa.creadoEn, actualizadoEn: ahoraISO() })
 }
 
 export async function eliminarSesion(id: string, base: NutricionDB = db): Promise<void> {
@@ -88,9 +106,9 @@ export async function sesionesDelDia(fecha: string, base: NutricionDB = db): Pro
   return sesionesEnRango(fecha, fecha, base)
 }
 
-/** kcal netas de entrenamiento por día en [desde, hasta]. */
+/** kcal de entrenamiento que cuentan, por día, en [desde, hasta]. */
 export async function kcalEntrenoPorDia(desde: string, hasta: string, base: NutricionDB = db): Promise<Record<string, number>> {
   const res: Record<string, number> = {}
-  for (const s of await sesionesEnRango(desde, hasta, base)) res[s.fecha] = (res[s.fecha] ?? 0) + s.kcalNetas
+  for (const s of await sesionesEnRango(desde, hasta, base)) res[s.fecha] = (res[s.fecha] ?? 0) + kcalContadas(s)
   return res
 }

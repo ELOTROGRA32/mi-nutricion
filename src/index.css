@@ -1447,27 +1447,38 @@ select.campo {
   cursor: pointer;
 }
 
-.chips-actividad {
-  display: flex;
-  flex-wrap: wrap;
+.actividades {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+  margin: 8px 0 12px;
 }
 
-.chip.activa {
+.actividad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 6px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+  background: #1a1a1a;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 500;
+}
+
+.actividad.activa {
   border-color: var(--acento);
   color: var(--acento);
 }
 
-.acciones-entreno {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+.actividad-icono {
+  font-size: 1.6rem;
 }
 
-.acciones-entreno .boton {
-  margin-top: 8px;
-  padding-left: 4px;
-  padding-right: 4px;
+.efecto-entreno {
+  color: var(--acento);
 }
 
 .nota-entreno {

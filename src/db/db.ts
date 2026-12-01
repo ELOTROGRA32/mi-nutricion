@@ -82,7 +82,12 @@ export interface SesionEntreno extends Auditoria {
   rpe?: number
   met: number
   pesoKg: number
+  /** Gasto neto calculado: (MET − 1) × peso × horas. */
   kcalNetas: number
+  /** Estimación prudente al guardar (kcalNetas × factor, redondeada hacia abajo; D16). Desde la v0.13.0. */
+  kcalEstimadas?: number
+  /** kcal escritas a mano por el usuario: si existen, son las que cuentan (D16). */
+  kcalManual?: number
   notas?: string
 }
 

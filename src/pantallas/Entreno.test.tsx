@@ -13,7 +13,7 @@ import { ProveedorAvisos } from '../ui/componentes'
 import Hoy from './Hoy'
 import PantallaEntreno from './Entreno'
 
-configure({ asyncUtilTimeout: 5000 })
+configure({ asyncUtilTimeout: 4000 })
 
 const perfil = (modoEntreno: 'fijo' | 'entreno'): Perfil => ({
   sexo: 'H',
@@ -40,46 +40,63 @@ async function preparar(modo: 'fijo' | 'entreno') {
   await registrarPeso(aISO(hoy), 75)
 }
 
-async function registrarPartido() {
-  const u = userEvent.setup()
-  await u.click(await screen.findByRole('button', { name: 'Añadir entreno' }))
-  const hoja = screen.getByRole('dialog', { name: 'Añadir entreno' })
-  await u.click(within(hoja).getByRole('radio', { name: 'Partido' }))
-  expect(within(hoja).getByText('956 kcal')).toBeInTheDocument()
-  await u.click(within(hoja).getByRole('button', { name: 'Añadir entreno' }))
-}
+const verHoy = (modo: 'fijo' | 'entreno') =>
+  render(
+    <ProveedorAvisos>
+      <Hoy perfil={perfil(modo)} alAbrirPerfil={() => {}} alAnadir={() => {}} />
+    </ProveedorAvisos>,
+  )
 
-describe('Entreno en Hoy (ENT-03, ENT-04)', () => {
-  it('modo «según entrenamiento»: un partido de 90 min sube el objetivo a 2917 kcal', async () => {
+describe('Entreno en Hoy (D16)', () => {
+  it('un partido de 90 min propone 715 kcal prudentes y el objetivo pasa a 2915', async () => {
     await preparar('entreno')
-    render(
-      <ProveedorAvisos>
-        <Hoy perfil={perfil('entreno')} alAbrirPerfil={() => {}} alAnadir={() => {}} />
-      </ProveedorAvisos>,
-    )
+    verHoy('entreno')
+    const u = userEvent.setup()
     expect(await screen.findByText('de 2200 kcal')).toBeInTheDocument()
-    await registrarPartido()
-    expect(await screen.findByText('de 2917 kcal')).toBeInTheDocument()
-    expect(screen.getByText(/Incluye \+717 kcal por tu entreno/)).toBeInTheDocument()
-    expect(screen.getAllByText(/Fútbol · partido/).length).toBeGreaterThan(0)
+    await u.click(await screen.findByRole('button', { name: 'Añadir entreno' }))
+    const hoja = screen.getByRole('dialog', { name: 'Añadir entreno' })
+    expect(within(hoja).getByRole('radio', { name: /Partido de fútbol/ })).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(within(hoja).getByLabelText(/kcal quemadas/)).toHaveValue('715'))
+    expect(within(hoja).getByText(/cuenta el 75 % de las 956 kcal calculadas/)).toBeInTheDocument()
+    await u.click(within(hoja).getByRole('button', { name: 'Añadir entreno' }))
+    expect(await screen.findByText('de 2915 kcal')).toBeInTheDocument()
+    expect(screen.getByText(/\+715 kcal añadidas a tu objetivo/)).toBeInTheDocument()
   })
 
-  it('modo fijo: el partido no cambia el objetivo', async () => {
+  it('las kcal se pueden poner a mano y se puede volver a la estimación', async () => {
+    await preparar('entreno')
+    verHoy('entreno')
+    const u = userEvent.setup()
+    await u.click(await screen.findByRole('button', { name: 'Añadir entreno' }))
+    const hoja = screen.getByRole('dialog', { name: 'Añadir entreno' })
+    await u.click(within(hoja).getByRole('radio', { name: /Speediance/ }))
+    const kcal = within(hoja).getByLabelText(/kcal quemadas/)
+    await waitFor(() => expect(kcal).toHaveValue('105')) // (3,5 − 1) × 75 kg × 0,75 h = 140,6 netas → 75 % = 105
+    await u.clear(kcal)
+    await u.type(kcal, '250')
+    expect(within(hoja).getByText(/Puesto a mano/)).toBeInTheDocument()
+    await u.click(within(hoja).getByRole('button', { name: /Usar la estimación/ }))
+    expect(kcal).toHaveValue('105')
+    await u.clear(kcal)
+    await u.type(kcal, '250')
+    await u.click(within(hoja).getByRole('button', { name: 'Añadir entreno' }))
+    expect(await screen.findByText('de 2450 kcal')).toBeInTheDocument()
+  })
+
+  it('modo fijo: el entreno no cambia el objetivo', async () => {
     await preparar('fijo')
-    render(
-      <ProveedorAvisos>
-        <Hoy perfil={perfil('fijo')} alAbrirPerfil={() => {}} alAnadir={() => {}} />
-      </ProveedorAvisos>,
-    )
+    verHoy('fijo')
+    const u = userEvent.setup()
     expect(await screen.findByText('de 2200 kcal')).toBeInTheDocument()
-    await registrarPartido()
+    await u.click(await screen.findByRole('button', { name: 'Añadir entreno' }))
+    await u.click(within(screen.getByRole('dialog', { name: 'Añadir entreno' })).getByRole('button', { name: 'Añadir entreno' }))
     expect(await screen.findByText(/informativo, modo fijo/)).toBeInTheDocument()
     expect(screen.getByText('de 2200 kcal')).toBeInTheDocument()
   })
 })
 
 describe('Pestaña Entreno', () => {
-  it('registrar una carrera con distancia calcula por velocidad y aparece en la semana', async () => {
+  it('solo ofrece las cuatro actividades y registra una carrera por velocidad', async () => {
     await preparar('entreno')
     const u = userEvent.setup()
     render(
@@ -87,15 +104,15 @@ describe('Pestaña Entreno', () => {
         <PantallaEntreno hoy={aISO(new Date())} modo="entreno" alAbrirPerfil={() => {}} />
       </ProveedorAvisos>,
     )
-    await u.click(screen.getByRole('button', { name: '🏃 Cardio' }))
+    for (const n of ['Partido de fútbol', 'Correr', 'Bici', 'Speediance']) expect(screen.getByRole('button', { name: new RegExp(n) })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: /Correr/ }))
     const hoja = screen.getByRole('dialog', { name: 'Añadir entreno' })
     const duracion = within(hoja).getByLabelText(/Duración/)
     await u.clear(duracion)
     await u.type(duracion, '60')
     await u.type(within(hoja).getByLabelText(/Distancia/), '10')
-    expect(within(hoja).getByText(/km\/h: el gasto se calcula con tu velocidad/)).toBeInTheDocument()
-    expect(within(hoja).queryByRole('radio', { name: 'Moderada' })).not.toBeInTheDocument()
+    expect(within(hoja).getByText(/km\/h: se calcula con tu velocidad/)).toBeInTheDocument()
     await u.click(within(hoja).getByRole('button', { name: 'Añadir entreno' }))
-    await waitFor(() => expect(document.body.textContent).toMatch(/60 min · 10 km · 6:00 min\/km/), { timeout: 2500 })
+    await waitFor(() => expect(document.body.textContent).toMatch(/60 min · 10 km · 6:00 min\/km/))
   })
 })

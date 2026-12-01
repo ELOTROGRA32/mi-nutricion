@@ -152,7 +152,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
               alEmpezarSeleccion={(id) => setSeleccion({ comidaId: c.id, ids: [id] })}
             />
           ))}
-          {fecha <= hoy && <TarjetaEntrenoHoy fecha={fecha} modo={perfil.modoEntreno} extra={objetivo?.extra ?? 0} />}
+          {fecha <= hoy && <TarjetaEntrenoHoy fecha={fecha} modo={perfil.modoEntreno} />}
           {fecha <= hoy && <TarjetaPesoHoy fecha={fecha} hoy={hoy} />}
         </>
       )}

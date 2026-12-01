@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Perfil } from '../core/plan'
 import { NutricionDB } from './db'
 import { exportarDatos, importarDatos, leerCopia, resumirCopia } from './copia'
-import { actualizarSesion, eliminarSesion, guardarFactor, kcalEntrenoPorDia, leerFactor, pesoParaFecha, registrarSesion, restaurarSesion, sesionesDelDia } from './entreno'
+import { actualizarSesion, eliminarSesion, guardarFactor, kcalContadas, kcalEntrenoPorDia, leerFactor, pesoParaFecha, registrarSesion, restaurarSesion, sesionesDelDia } from './entreno'
 import { registrarPeso } from './peso'
 import { guardarPerfil } from './perfil'
 
@@ -29,24 +29,40 @@ describe('Sesiones de entrenamiento', () => {
     expect(await pesoParaFecha('2026-11-30', d)).toBe(75)
   })
 
-  it('registrar un partido guarda el MET y las kcal netas con el peso de ese día', async () => {
+  it('registrar un partido guarda el MET, las kcal netas y la estimación prudente', async () => {
     const d = nueva()
     await registrarPeso('2026-11-29', 75, d)
-    const s = await registrarSesion({ fecha: '2026-11-30', tipo: 'futbol', modalidad: 'partido', minutos: 90, rpe: 8, distanciaKm: 9 }, d)
+    const s = await registrarSesion({ fecha: '2026-11-30', actividad: 'partido', minutos: 90, distanciaKm: 9 }, d)
     expect(s.met).toBe(9.5)
     expect(s.kcalNetas).toBeCloseTo(956.25, 2)
+    expect(s.kcalEstimadas).toBe(715)
     expect(s.distanciaKm).toBeUndefined() // no aplica al fútbol
-    expect(s.rpe).toBe(8)
-    expect(await kcalEntrenoPorDia('2026-11-30', '2026-11-30', d)).toEqual({ '2026-11-30': s.kcalNetas })
+    expect(await kcalEntrenoPorDia('2026-11-30', '2026-11-30', d)).toEqual({ '2026-11-30': 715 })
+  })
+
+  it('las kcal escritas a mano son las que cuentan', async () => {
+    const d = nueva()
+    await registrarPeso('2026-11-29', 75, d)
+    await registrarSesion({ fecha: '2026-11-30', actividad: 'speediance', minutos: 45, kcalManual: 180 }, d)
+    await registrarSesion({ fecha: '2026-11-30', actividad: 'correr', minutos: 30, distanciaKm: 5 }, d)
+    const l = await sesionesDelDia('2026-11-30', d)
+    const a = l.find((s) => s.kcalManual !== undefined)!
+    const b = l.find((s) => s.kcalManual === undefined)!
+    expect(kcalContadas(a)).toBe(180)
+    expect((await kcalEntrenoPorDia('2026-11-30', '2026-11-30', d))['2026-11-30']).toBe(180 + b.kcalEstimadas!)
+  })
+
+  it('una sesión de la v0.12.0 (sin estimación guardada) cuenta el 75 %', () => {
+    expect(kcalContadas({ kcalNetas: 956.25 })).toBe(715)
   })
 
   it('editar recalcula; eliminar y restaurar', async () => {
     const d = nueva()
     await registrarPeso('2026-11-29', 80, d)
-    const s = await registrarSesion({ fecha: '2026-11-30', tipo: 'fuerza', intensidad: 'moderada', minutos: 60 }, d)
+    const s = await registrarSesion({ fecha: '2026-11-30', actividad: 'speediance', minutos: 60 }, d)
     expect(s.kcalNetas).toBe(200)
-    await actualizarSesion(s.id, { fecha: '2026-11-30', tipo: 'fuerza', intensidad: 'pesada', minutos: 60 }, d)
-    expect((await sesionesDelDia('2026-11-30', d))[0].kcalNetas).toBe(320)
+    await actualizarSesion(s.id, { fecha: '2026-11-30', actividad: 'speediance', minutos: 90 }, d)
+    expect((await sesionesDelDia('2026-11-30', d))[0].kcalNetas).toBe(300)
     await eliminarSesion(s.id, d)
     expect(await sesionesDelDia('2026-11-30', d)).toHaveLength(0)
     await restaurarSesion(s.id, d)
@@ -55,7 +71,7 @@ describe('Sesiones de entrenamiento', () => {
 
   it('valida la duración', async () => {
     const d = nueva()
-    await expect(registrarSesion({ fecha: '2026-11-30', tipo: 'cardio', subtipo: 'correr', minutos: 0 }, d)).rejects.toThrow()
+    await expect(registrarSesion({ fecha: '2026-11-30', actividad: 'correr', minutos: 0 }, d)).rejects.toThrow()
   })
 
   it('factor de compensación: 75 % por defecto, entre 50 y 100 %', async () => {
@@ -68,7 +84,7 @@ describe('Sesiones de entrenamiento', () => {
 
   it('la copia de seguridad incluye los entrenamientos', async () => {
     const d = nueva()
-    await registrarSesion({ fecha: '2026-11-30', tipo: 'cardio', subtipo: 'correr', minutos: 50, distanciaKm: 10 }, d)
+    await registrarSesion({ fecha: '2026-11-30', actividad: 'correr', minutos: 50, distanciaKm: 10 }, d)
     const { copia } = leerCopia(JSON.stringify(await exportarDatos(d)))
     expect(resumirCopia(copia!).entrenos).toBe(1)
     const destino = nueva()

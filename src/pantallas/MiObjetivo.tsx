@@ -91,17 +91,17 @@ export default function MiObjetivo({ perfil, alCambiarPerfil }: { perfil: Perfil
           <h2>Entrenamiento</h2>
           {perfil.modoEntreno === 'entreno' ? (
             <>
-              <p className="sub">Modo «según entrenamiento»: los días que entrenas se suma a tu objetivo este porcentaje del gasto del entreno (en carbohidratos).</p>
+              <p className="sub">Modo «según entrenamiento»: las kcal de cada entreno se suman a tu objetivo de ese día (en carbohidratos). La estimación que propone la app cuenta solo este porcentaje del gasto calculado; siempre puedes escribir tus kcal a mano.</p>
               <Segmentado
                 opciones={[0.5, 0.6, 0.75, 0.9, 1].map((f) => ({ id: String(f), texto: `${Math.round(f * 100)} %` }))}
                 valor={String(factor)}
                 alCambiar={async (v) => {
                   setFactor(Number(v))
                   await guardarFactor(Number(v))
-                  avisar(`Se sumará el ${Math.round(Number(v) * 100)} % del gasto del entreno`)
+                  avisar(`Las próximas estimaciones contarán el ${Math.round(Number(v) * 100)} % del gasto`)
                 }}
               />
-              <p className="pie">75 % por defecto: las estimaciones de gasto suelen pasarse un poco, y así no comes de más. La revisión semanal corregirá el resto.</p>
+              <p className="pie">75 % por defecto: los cálculos de gasto suelen pasarse, así que se cuenta de menos para no romper el déficit. Solo afecta a los entrenos que añadas a partir de ahora.</p>
             </>
           ) : (
             <p className="sub">Modo «fijo»: tu nivel de actividad ya incluye tu ejercicio habitual, así que los entrenos que registres no cambian el objetivo. Puedes cambiar al modo «según entrenamiento» en «Editar mis datos y recalcular».</p>

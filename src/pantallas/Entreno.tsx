@@ -1,47 +1,34 @@
 /**
- * Entrenamiento, entrega 1 de la fase 2: registrar fútbol (P-32), cardio (P-31) y fuerza por duración,
- * el bloque «Entreno de hoy» de P-02 y la pestaña Entreno (P-27, versión inicial).
+ * Entrenamiento simplificado (D16): partido de fútbol, correr, bici y Speediance.
+ * Hoja para registrar o editar (con las kcal editables a mano), bloque «Entreno» en Hoy y pestaña Entreno.
  */
 import { useEffect, useState } from 'react'
-import {
-  CARDIO,
-  FUENTE_METS,
-  MET_FUERZA,
-  MET_FUTBOL,
-  cargaSesion,
-  kcalNetas,
-  metDeSesion,
-  nombreSesion,
-  ritmoMinKm,
-  velocidadKmh,
-  type Intensidad,
-  type IntensidadFuerza,
-  type ModalidadFutbol,
-  type SubtipoCardio,
-  type TipoSesion,
-} from '../core/entreno'
+import { ACTIVIDADES, FUENTE_METS, ORDEN_ACTIVIDADES, actividadDe, nombreSesion, ritmoMinKm, velocidadKmh, type ActividadId } from '../core/entreno'
 import { deISO, etiquetaFecha, nombreMes, semanaDe, sumarDias } from '../core/fechas'
 import { formatoNumero } from '../core/nutricion'
 import type { ModoEntreno } from '../core/objetivos'
 import type { SesionEntreno } from '../db/db'
 import { useConsulta } from '../db/diario'
-import { actualizarSesion, eliminarSesion, leerFactor, pesoParaFecha, registrarSesion, restaurarSesion, sesionesDelDia, sesionesEnRango, type NuevaSesion } from '../db/entreno'
+import { actualizarSesion, eliminarSesion, estimar, kcalContadas, leerFactor, pesoParaFecha, registrarSesion, restaurarSesion, sesionesDelDia, sesionesEnRango } from '../db/entreno'
 import { HojaInferior, useAvisos } from '../ui/componentes'
-import { Campo, CampoNumero, OpcionesTarjeta, Segmentado } from '../ui/formulario'
+import { aNumero, Campo, CampoNumero } from '../ui/formulario'
 
-const ICONO: Record<TipoSesion, string> = { futbol: '⚽', cardio: '🏃', fuerza: '🏋️' }
+const km = (v: number) => v.toLocaleString('es-ES', { maximumFractionDigits: 2 })
 
-export function detalleSesion(s: SesionEntreno): string {
+function detalleSesion(s: SesionEntreno): string {
   const partes = [`${s.minutos} min`]
   if (s.distanciaKm) {
-    partes.push(`${s.distanciaKm.toLocaleString('es-ES', { maximumFractionDigits: 2 })} km`)
+    partes.push(`${km(s.distanciaKm)} km`)
     const r = ritmoMinKm(s.distanciaKm, s.minutos)
-    if (r && (s.subtipo === 'correr' || s.subtipo === 'caminar')) partes.push(`${Math.floor(r)}:${String(Math.round((r % 1) * 60)).padStart(2, '0')} min/km`)
+    if (r && s.subtipo === 'correr') partes.push(`${Math.floor(r)}:${String(Math.round((r % 1) * 60)).padStart(2, '0')} min/km`)
   }
-  if (s.tipo === 'fuerza' && s.intensidad) partes.push(MET_FUERZA[s.intensidad as IntensidadFuerza]?.nombre.toLowerCase())
-  if (s.tipo === 'cardio' && !s.distanciaKm && s.intensidad) partes.push(s.intensidad)
-  if (s.rpe) partes.push(`esfuerzo ${s.rpe}/10`)
+  if (s.kcalManual !== undefined) partes.push('kcal a mano')
   return partes.join(' · ')
+}
+
+function icono(s: SesionEntreno): string {
+  const a = actividadDe(s)
+  return a ? ACTIVIDADES[a].icono : '🏃'
 }
 
 function FilaSesion({ s, alTocar }: { s: SesionEntreno; alTocar: () => void }) {
@@ -49,108 +36,70 @@ function FilaSesion({ s, alTocar }: { s: SesionEntreno; alTocar: () => void }) {
     <button className="entrada fila-sesion" onClick={alTocar}>
       <span className="entrada-fila">
         <span className="entrada-nombre">
-          {ICONO[s.tipo]} {nombreSesion(s)}
+          {icono(s)} {nombreSesion(s)}
         </span>
-        <strong>{formatoNumero(s.kcalNetas)} kcal</strong>
+        <strong>{formatoNumero(kcalContadas(s))} kcal</strong>
       </span>
       <span className="sub">{detalleSesion(s)}</span>
     </button>
   )
 }
 
-/** Texto del efecto en el objetivo según el modo. */
-function efecto(kcal: number, modo: ModoEntreno, factor: number): string {
-  if (kcal <= 0) return ''
-  return modo === 'entreno'
-    ? `+${formatoNumero(kcal * factor)} kcal a tu objetivo (${Math.round(factor * 100)} %), en carbohidratos`
-    : 'Solo informativo: en el modo «fijo» tu objetivo ya incluye el ejercicio habitual'
-}
-
-// ── Hoja para registrar o editar una sesión ────────────────────────────────
-
-interface Borrador {
-  tipo: TipoSesion
-  modalidad: ModalidadFutbol
-  subtipo: SubtipoCardio
-  intensidadCardio: Intensidad
-  intensidadFuerza: IntensidadFuerza
-  minutos?: number
-  distanciaKm?: number
-  rpe?: number
-}
-
-function borradorDe(s?: SesionEntreno, tipo: TipoSesion = 'futbol'): Borrador {
-  return {
-    tipo: s?.tipo ?? tipo,
-    modalidad: s?.modalidad ?? 'partido',
-    subtipo: (s?.tipo === 'cardio' ? (s.subtipo as SubtipoCardio) : undefined) ?? 'correr',
-    intensidadCardio: (s?.tipo === 'cardio' ? (s.intensidad as Intensidad) : undefined) ?? 'moderada',
-    intensidadFuerza: (s?.tipo === 'fuerza' ? (s.intensidad as IntensidadFuerza) : undefined) ?? 'moderada',
-    minutos: s?.minutos ?? (tipo === 'futbol' || s?.tipo === 'futbol' ? 90 : 60),
-    distanciaKm: s?.distanciaKm,
-    rpe: s?.rpe,
-  }
-}
-
-function aSesion(b: Borrador, fecha: string): NuevaSesion {
-  return {
-    fecha,
-    tipo: b.tipo,
-    minutos: b.minutos ?? 0,
-    modalidad: b.modalidad,
-    subtipo: b.subtipo,
-    intensidad: b.tipo === 'fuerza' ? b.intensidadFuerza : b.intensidadCardio,
-    distanciaKm: b.tipo === 'cardio' && CARDIO[b.subtipo].conDistancia ? b.distanciaKm : undefined,
-    rpe: b.tipo === 'futbol' ? b.rpe : undefined,
-  }
-}
+// ── Hoja para registrar o editar ───────────────────────────────────────────
 
 export function HojaSesion({
   abierta,
   fecha,
   sesion,
-  tipoInicial,
+  actividadInicial,
   modo,
   alCerrar,
 }: {
   abierta: boolean
   fecha: string
   sesion?: SesionEntreno
-  tipoInicial?: TipoSesion
+  actividadInicial?: ActividadId
   modo: ModoEntreno
   alCerrar: () => void
 }) {
   const { avisar } = useAvisos()
-  const [b, setB] = useState<Borrador>(() => borradorDe(sesion, tipoInicial))
-  const [clave, setClave] = useState(0) // reinicia los campos numéricos al cambiar de sesión
-  useEffect(() => {
-    if (abierta) {
-      setB(borradorDe(sesion, tipoInicial))
-      setClave((k) => k + 1)
-    }
-  }, [abierta, sesion, tipoInicial])
-  const peso = useConsulta(() => pesoParaFecha(sesion?.fecha ?? fecha), [fecha, sesion?.fecha])
-  const factor = useConsulta(() => leerFactor(), []) ?? 0.75
-  const cambiar = (c: Partial<Borrador>) => setB((x) => ({ ...x, ...c }))
+  const [actividad, setActividad] = useState<ActividadId>('partido')
+  const [minutos, setMinutos] = useState<number | undefined>(90)
+  const [distancia, setDistancia] = useState<number | undefined>()
+  const [manual, setManual] = useState<string | undefined>() // texto escrito; undefined = usar la estimación
+  const [clave, setClave] = useState(0)
 
-  const datos = aSesion(b, sesion?.fecha ?? fecha)
-  const minutosOk = b.minutos !== undefined && b.minutos > 0 && b.minutos <= 600
-  const distanciaOk = datos.distanciaKm === undefined || (datos.distanciaKm > 0 && datos.distanciaKm < 400)
-  const rpeOk = b.rpe === undefined || (b.rpe >= 1 && b.rpe <= 10)
-  const valido = minutosOk && distanciaOk && rpeOk
-  const met = valido ? metDeSesion(datos) : undefined
-  const kcal = met !== undefined && peso ? kcalNetas(met, peso, b.minutos!) : undefined
-  const v = velocidadKmh(datos.distanciaKm, b.minutos ?? 0)
-  const usaVelocidad = b.tipo === 'cardio' && CARDIO[b.subtipo].conDistancia && v !== undefined
+  useEffect(() => {
+    if (!abierta) return
+    const a = (sesion && actividadDe(sesion)) ?? actividadInicial ?? 'partido'
+    setActividad(a)
+    setMinutos(sesion?.minutos ?? ACTIVIDADES[a].minutosDefecto)
+    setDistancia(sesion?.distanciaKm)
+    setManual(sesion?.kcalManual !== undefined ? String(sesion.kcalManual) : undefined)
+    setClave((k) => k + 1)
+  }, [abierta, sesion, actividadInicial])
+
+  const peso = useConsulta(() => pesoParaFecha(sesion?.fecha ?? fecha), [fecha, sesion?.fecha])
+  const factor = useConsulta(() => leerFactor(), [])
+  const conDistancia = ACTIVIDADES[actividad].conDistancia
+  const minutosOk = minutos !== undefined && minutos > 0 && minutos <= 600
+  const distanciaOk = !conDistancia || distancia === undefined || (distancia > 0 && distancia < 400)
+  const est = minutosOk && distanciaOk && peso && factor !== undefined ? estimar(actividad, minutos!, distancia, peso, factor) : undefined
+  const kcalManual = manual !== undefined ? aNumero(manual) : undefined
+  const manualOk = manual === undefined || (kcalManual !== undefined && kcalManual >= 0 && kcalManual <= 5000)
+  const kcalFinal = manual !== undefined ? kcalManual : est?.prudentes
+  const valido = minutosOk && distanciaOk && manualOk && kcalFinal !== undefined
+  const v = conDistancia ? velocidadKmh(distancia, minutos ?? 0) : undefined
 
   const guardar = async () => {
+    const datos = { fecha: sesion?.fecha ?? fecha, actividad, minutos: minutos!, distanciaKm: conDistancia ? distancia : undefined, kcalManual: manual !== undefined ? kcalManual : undefined }
     try {
       if (sesion) {
         await actualizarSesion(sesion.id, datos)
         avisar('Entreno actualizado')
       } else {
         const s = await registrarSesion(datos)
-        avisar(`${nombreSesion(datos)}: ${formatoNumero(s.kcalNetas)} kcal`, () => eliminarSesion(s.id))
+        avisar(`${ACTIVIDADES[actividad].nombre}: ${formatoNumero(kcalContadas(s))} kcal`, () => eliminarSesion(s.id))
       }
       alCerrar()
     } catch (e) {
@@ -160,111 +109,79 @@ export function HojaSesion({
 
   return (
     <HojaInferior abierta={abierta} titulo={sesion ? 'Editar entreno' : 'Añadir entreno'} alCerrar={alCerrar}>
-      <div key={clave}>
-        {!sesion && (
-          <Segmentado
-            opciones={[
-              { id: 'futbol', texto: '⚽ Fútbol' },
-              { id: 'cardio', texto: '🏃 Cardio' },
-              { id: 'fuerza', texto: '🏋️ Fuerza' },
-            ]}
-            valor={b.tipo}
-            alCambiar={(tipo) => {
-              cambiar({ tipo, minutos: tipo === 'futbol' ? 90 : 60 })
+      <div className="actividades" role="radiogroup" aria-label="Actividad">
+        {ORDEN_ACTIVIDADES.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={actividad === id}
+            className={`actividad ${actividad === id ? 'activa' : ''}`}
+            onClick={() => {
+              if (id === actividad) return
+              setActividad(id)
+              if (!sesion) setMinutos(ACTIVIDADES[id].minutosDefecto)
+              setManual(undefined)
               setClave((k) => k + 1)
             }}
-          />
-        )}
+          >
+            <span className="actividad-icono">{ACTIVIDADES[id].icono}</span>
+            {ACTIVIDADES[id].nombre}
+          </button>
+        ))}
+      </div>
 
-        {b.tipo === 'futbol' && (
-          <Campo etiqueta="Tipo" grupo>
-            <Segmentado
-              opciones={(Object.keys(MET_FUTBOL) as ModalidadFutbol[]).map((id) => ({ id, texto: MET_FUTBOL[id].nombre }))}
-              valor={b.modalidad}
-              alCambiar={(modalidad) => cambiar({ modalidad })}
-            />
-          </Campo>
-        )}
-
-        {b.tipo === 'cardio' && (
-          <Campo etiqueta="Actividad" grupo>
-            <div className="chips-actividad">
-              {(Object.keys(CARDIO) as SubtipoCardio[]).map((id) => (
-                <button key={id} type="button" className={`chip ${b.subtipo === id ? 'activa' : ''}`} aria-pressed={b.subtipo === id} onClick={() => cambiar({ subtipo: id })}>
-                  {CARDIO[id].nombre}
-                </button>
-              ))}
-            </div>
-          </Campo>
-        )}
-
+      <div key={clave}>
         <CampoNumero
-          etiqueta={b.tipo === 'futbol' ? 'Minutos jugados' : 'Duración'}
+          etiqueta={actividad === 'partido' ? 'Minutos jugados' : 'Duración'}
           unidad="min"
-          valor={b.minutos}
-          alCambiar={(minutos) => cambiar({ minutos })}
-          error={b.minutos !== undefined && !minutosOk ? 'Entre 1 y 600 minutos' : undefined}
-          ayuda={b.tipo === 'futbol' ? 'Los que jugaste de verdad, no los de la convocatoria' : undefined}
+          valor={minutos}
+          alCambiar={setMinutos}
+          error={minutos !== undefined && !minutosOk ? 'Entre 1 y 600 minutos' : undefined}
         />
-
-        {b.tipo === 'cardio' && CARDIO[b.subtipo].conDistancia && (
+        {conDistancia && (
           <CampoNumero
             etiqueta="Distancia (opcional)"
             unidad="km"
-            valor={b.distanciaKm}
-            alCambiar={(distanciaKm) => cambiar({ distanciaKm })}
+            valor={distancia}
+            alCambiar={setDistancia}
             error={!distanciaOk ? 'Distancia no válida' : undefined}
-            ayuda={usaVelocidad ? `${formatoNumero(v!, 1)} km/h: el gasto se calcula con tu velocidad` : 'Con la distancia, el gasto se calcula por tu velocidad'}
-          />
-        )}
-
-        {b.tipo === 'cardio' && !usaVelocidad && (
-          <Campo etiqueta="Intensidad" grupo>
-            <Segmentado
-              opciones={[
-                { id: 'suave', texto: 'Suave' },
-                { id: 'moderada', texto: 'Moderada' },
-                { id: 'intensa', texto: 'Intensa' },
-              ]}
-              valor={b.intensidadCardio}
-              alCambiar={(intensidadCardio) => cambiar({ intensidadCardio })}
-            />
-          </Campo>
-        )}
-
-        {b.tipo === 'fuerza' && (
-          <Campo etiqueta="Intensidad" grupo>
-            <OpcionesTarjeta
-              opciones={(Object.keys(MET_FUERZA) as IntensidadFuerza[]).map((id) => ({ id, titulo: MET_FUERZA[id].nombre, descripcion: MET_FUERZA[id].descripcion }))}
-              valor={b.intensidadFuerza}
-              alCambiar={(intensidadFuerza) => cambiar({ intensidadFuerza })}
-            />
-          </Campo>
-        )}
-
-        {b.tipo === 'futbol' && (
-          <CampoNumero
-            etiqueta="Esfuerzo percibido (opcional, 1–10)"
-            valor={b.rpe}
-            alCambiar={(rpe) => cambiar({ rpe })}
-            error={!rpeOk ? 'De 1 a 10' : undefined}
-            ayuda={b.rpe && rpeOk && minutosOk ? `Carga de la sesión: ${formatoNumero(cargaSesion(b.rpe, b.minutos!)!)}` : undefined}
+            ayuda={v !== undefined ? `${formatoNumero(v, 1)} km/h: se calcula con tu velocidad` : 'Si la pones, el cálculo usa tu velocidad'}
           />
         )}
       </div>
 
-      <div className="tarjeta-interior resumen-sesion">
-        <div className="fila">
-          <span>Gasto del entreno</span>
-          <strong>{kcal !== undefined ? `${formatoNumero(kcal)} kcal` : '—'}</strong>
-        </div>
-        {met !== undefined && peso && (
-          <p className="sub">
-            MET {formatoNumero(met, 1)} · ({formatoNumero(met, 1)} − 1) × {formatoNumero(peso, 1)} kg × {formatoNumero((b.minutos ?? 0) / 60, 2)} h
-          </p>
-        )}
-        {kcal !== undefined && <p className="sub">{efecto(kcal, modo, factor)}</p>}
-      </div>
+      <Campo
+        etiqueta="kcal quemadas"
+        error={!manualOk ? 'Entre 0 y 5000 kcal' : undefined}
+        ayuda={
+          est
+            ? manual !== undefined
+              ? `Puesto a mano · la estimación prudente era ${formatoNumero(est.prudentes)} kcal`
+              : `Estimación prudente: cuenta el ${Math.round((factor ?? 0.75) * 100)} % de las ${formatoNumero(est.netas)} kcal calculadas, para no romper el déficit. Puedes cambiarla.`
+            : undefined
+        }
+      >
+        <span className="campo-con-unidad">
+          <input className="campo" inputMode="numeric" value={manual ?? (est ? String(est.prudentes) : '')} onChange={(e) => setManual(e.target.value)} />
+          <span className="unidad">kcal</span>
+        </span>
+      </Campo>
+      {manual !== undefined && est && (
+        <button className="enlace" onClick={() => setManual(undefined)}>
+          Usar la estimación ({formatoNumero(est.prudentes)} kcal)
+        </button>
+      )}
+
+      {kcalFinal !== undefined && manualOk && (
+        <p className="sub efecto-entreno">
+          {modo === 'entreno'
+            ? kcalFinal > 0
+              ? `+${formatoNumero(kcalFinal)} kcal a tu objetivo de ese día, en carbohidratos.`
+              : 'No cambiará tu objetivo.'
+            : 'Modo «fijo»: solo informativo; tu objetivo no cambia.'}
+        </p>
+      )}
 
       <button className="boton" disabled={!valido} onClick={guardar}>
         {sesion ? 'Guardar cambios' : 'Añadir entreno'}
@@ -281,29 +198,27 @@ export function HojaSesion({
           Eliminar
         </button>
       )}
-      <p className="pie">{FUENTE_METS}</p>
+      <p className="pie">
+        {ACTIVIDADES[actividad].explicacion}. {FUENTE_METS}.
+      </p>
     </HojaInferior>
   )
 }
 
 // ── Bloque «Entreno» en Hoy ────────────────────────────────────────────────
 
-export function TarjetaEntrenoHoy({ fecha, modo, extra }: { fecha: string; modo: ModoEntreno; extra: number }) {
+export function TarjetaEntrenoHoy({ fecha, modo }: { fecha: string; modo: ModoEntreno }) {
   const sesiones = useConsulta(() => sesionesDelDia(fecha), [fecha])
   const [hoja, setHoja] = useState<{ sesion?: SesionEntreno } | null>(null)
   if (!sesiones) return null
-  const total = sesiones.reduce((s, x) => s + x.kcalNetas, 0)
+  const total = sesiones.reduce((s, x) => s + kcalContadas(x), 0)
   return (
     <section className="tarjeta entreno-hoy">
       <div className="comida-cabecera">
         <div>
           <h2>Entreno</h2>
           <div className="sub">
-            {sesiones.length === 0
-              ? 'Sin entreno este día'
-              : modo === 'entreno'
-                ? `${formatoNumero(total)} kcal · +${formatoNumero(extra)} kcal al objetivo`
-                : `${formatoNumero(total)} kcal (informativo, modo fijo)`}
+            {sesiones.length === 0 ? '¿Has entrenado? Añádelo y se ajustan tus kcal' : modo === 'entreno' ? `+${formatoNumero(total)} kcal añadidas a tu objetivo` : `${formatoNumero(total)} kcal (informativo, modo fijo)`}
           </div>
         </div>
         <button className="comida-anadir" onClick={() => setHoja({})} aria-label="Añadir entreno">
@@ -318,35 +233,30 @@ export function TarjetaEntrenoHoy({ fecha, modo, extra }: { fecha: string; modo:
   )
 }
 
-// ── Pestaña Entreno (P-27, versión inicial) ────────────────────────────────
+// ── Pestaña Entreno ────────────────────────────────────────────────────────
 
 export default function PantallaEntreno({ hoy, modo, alAbrirPerfil }: { hoy: string; modo: ModoEntreno; alAbrirPerfil: () => void }) {
   const [refFecha, setRefFecha] = useState(hoy)
   const semana = semanaDe(refFecha)
   const sesiones = useConsulta(() => sesionesEnRango(semana[0], semana[6]), [semana[0]])
-  const factor = useConsulta(() => leerFactor(), []) ?? 0.75
-  const [hoja, setHoja] = useState<{ sesion?: SesionEntreno; tipo?: TipoSesion; fecha: string } | null>(null)
-  const total = sesiones?.reduce((s, x) => s + x.kcalNetas, 0) ?? 0
-  const carga = sesiones?.reduce((s, x) => s + (cargaSesion(x.rpe, x.minutos) ?? 0), 0) ?? 0
+  const [hoja, setHoja] = useState<{ sesion?: SesionEntreno; actividad?: ActividadId; fecha: string } | null>(null)
+  const total = sesiones?.reduce((s, x) => s + kcalContadas(x), 0) ?? 0
   const minutos = sesiones?.reduce((s, x) => s + x.minutos, 0) ?? 0
+  const dia0 = deISO(semana[0])
 
   return (
     <>
       <section className="tarjeta">
-        <h2>Entreno</h2>
-        <p className="sub">Registra lo que entrenas y {modo === 'entreno' ? 'tu objetivo de ese día sube solo.' : 'verás su gasto (en el modo «fijo» no cambia tu objetivo).'}</p>
-        <div className="acciones-entreno">
-          <button className="boton" onClick={() => setHoja({ tipo: 'futbol', fecha: hoy })}>
-            ⚽ Fútbol
-          </button>
-          <button className="boton" onClick={() => setHoja({ tipo: 'cardio', fecha: hoy })}>
-            🏃 Cardio
-          </button>
-          <button className="boton" onClick={() => setHoja({ tipo: 'fuerza', fecha: hoy })}>
-            🏋️ Fuerza
-          </button>
+        <h2>¿Qué has entrenado hoy?</h2>
+        <div className="actividades">
+          {ORDEN_ACTIVIDADES.map((id) => (
+            <button key={id} className="actividad" onClick={() => setHoja({ actividad: id, fecha: hoy })}>
+              <span className="actividad-icono">{ACTIVIDADES[id].icono}</span>
+              {ACTIVIDADES[id].nombre}
+            </button>
+          ))}
         </div>
-        <p className="pie">Se registra en el día de hoy. Para otro día, ve a ese día en «Hoy» y usa el bloque Entreno.</p>
+        <p className="pie">Para otro día, ve a ese día en «Hoy» y usa el bloque Entreno.</p>
       </section>
 
       <section className="tarjeta">
@@ -355,34 +265,22 @@ export default function PantallaEntreno({ hoy, modo, alAbrirPerfil }: { hoy: str
             ‹
           </button>
           <strong>
-            Semana del {deISO(semana[0]).getDate()} {nombreMes(deISO(semana[0]).getMonth()).slice(0, 3).toLowerCase()}
+            Semana del {dia0.getDate()} {nombreMes(dia0.getMonth()).slice(0, 3).toLowerCase()}
           </strong>
           <button className="enlace" onClick={() => setRefFecha(sumarDias(refFecha, 7))} aria-label="Semana siguiente">
             ›
           </button>
         </div>
         <div className="fila">
-          <span>Sesiones · minutos</span>
+          <span>Entrenos · minutos</span>
           <strong>
             {sesiones?.length ?? 0} · {formatoNumero(minutos)} min
           </strong>
         </div>
         <div className="fila">
-          <span>Gasto de la semana</span>
+          <span>{modo === 'entreno' ? 'kcal añadidas a tus objetivos' : 'kcal de entreno (informativo)'}</span>
           <strong>{formatoNumero(total)} kcal</strong>
         </div>
-        {modo === 'entreno' && total > 0 && (
-          <div className="fila">
-            <span>Añadido a tus objetivos</span>
-            <strong>+{formatoNumero(total * factor)} kcal</strong>
-          </div>
-        )}
-        {carga > 0 && (
-          <div className="fila">
-            <span>Carga de fútbol (esfuerzo × min)</span>
-            <strong>{formatoNumero(carga)}</strong>
-          </div>
-        )}
         {sesiones?.length === 0 && <p className="sub">Sin entrenos esta semana.</p>}
         {semana.map((d) => {
           const del = sesiones?.filter((s) => s.fecha === d) ?? []
@@ -402,16 +300,15 @@ export default function PantallaEntreno({ hoy, modo, alAbrirPerfil }: { hoy: str
         <h2>Cómo afecta a tu objetivo</h2>
         <p className="sub">
           {modo === 'entreno'
-            ? `Modo «según entrenamiento»: cada día que entrenas se suma el ${Math.round(factor * 100)} % del gasto del entreno a tus calorías, todo en carbohidratos (la proteína y la grasa no cambian).`
-            : 'Modo «fijo»: tu objetivo ya incluye tu ejercicio habitual, así que el gasto de cada entreno es solo informativo.'}
+            ? 'Las kcal de cada entreno se suman a tu objetivo de ese día, todas en carbohidratos (la proteína y la grasa no cambian). La app propone una estimación prudente y tú puedes cambiarla.'
+            : 'Modo «fijo»: tu objetivo ya incluye tu ejercicio habitual, así que los entrenos son solo informativos.'}
         </p>
         <button className="boton boton-secundario" onClick={alAbrirPerfil}>
-          Cambiar el modo o el porcentaje
+          Cambiar el modo o la prudencia
         </button>
-        <p className="pie">Próximamente: plan semanal de entrenos y sesiones de fuerza con series y récords.</p>
       </section>
 
-      <HojaSesion abierta={hoja !== null} fecha={hoja?.fecha ?? hoy} sesion={hoja?.sesion} tipoInicial={hoja?.tipo} modo={modo} alCerrar={() => setHoja(null)} />
+      <HojaSesion abierta={hoja !== null} fecha={hoja?.fecha ?? hoy} sesion={hoja?.sesion} actividadInicial={hoja?.actividad} modo={modo} alCerrar={() => setHoja(null)} />
     </>
   )
 }
