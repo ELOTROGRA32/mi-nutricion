@@ -1,15 +1,17 @@
-/** Progreso (P-20) en pestañas: peso y grasa corporal, pasos y calorías. */
+/** Progreso (P-20) en pestañas: peso y grasa corporal, pasos, calorías y resumen (estadísticas y rachas). */
 import { useState } from 'react'
 import type { Perfil } from '../core/plan'
 import TarjetaNutricionDias from './GraficaNutricion'
 import TarjetaPasos from './Pasos'
+import { TarjetaEstadisticas, TarjetaRachas } from './Estadisticas'
 import { TarjetaGrasa, TarjetaPeso } from './Peso'
 
-type Pestana = 'peso' | 'pasos' | 'calorias'
+type Pestana = 'peso' | 'pasos' | 'calorias' | 'resumen'
 const PESTANAS: { id: Pestana; texto: string }[] = [
   { id: 'peso', texto: 'Peso y grasa' },
   { id: 'pasos', texto: 'Pasos' },
   { id: 'calorias', texto: 'Calorías' },
+  { id: 'resumen', texto: 'Resumen' },
 ]
 
 export default function Progreso({ perfil, hoy, alAbrirPerfil }: { perfil: Perfil; hoy: string; alAbrirPerfil: () => void }) {
@@ -31,6 +33,12 @@ export default function Progreso({ perfil, hoy, alAbrirPerfil }: { perfil: Perfi
       )}
       {pestana === 'pasos' && <TarjetaPasos hoy={hoy} />}
       {pestana === 'calorias' && <TarjetaNutricionDias hoy={hoy} />}
+      {pestana === 'resumen' && (
+        <>
+          <TarjetaRachas hoy={hoy} />
+          <TarjetaEstadisticas hoy={hoy} />
+        </>
+      )}
     </>
   )
 }

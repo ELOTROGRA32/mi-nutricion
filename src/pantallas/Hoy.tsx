@@ -14,6 +14,7 @@ import { BarraSeleccion, HojaMenuComida, HojaMenuDia } from './AccionesDiario'
 import { TarjetaPesoHoy } from './Peso'
 import { TarjetaEntrenoHoy } from './Entreno'
 import { AvisoRevision } from './Revision'
+import { IndicadorRacha } from './Estadisticas'
 import { useAjusteEntreno, type AjusteDia } from './ajusteEntreno'
 
 function useAhora() {
@@ -133,6 +134,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir, alAbrirRevision }
               </div>
             </div>
             {objetivo && objetivo.extra > 0 && <p className="sub nota-entreno">Incluye +{formatoNumero(objetivo.extra)} kcal por tu entreno</p>}
+            {fecha === hoy && <IndicadorRacha hoy={hoy} />}
             <BarraKcal consumidas={resumen.consumido.kcal} objetivo={resumen.objetivo.kcal} estado={resumen.estado} />
             <div className="macros-barras">
               <BarraMacro nombre="Proteínas" c={resumen.consumido.proteina} o={resumen.objetivo.proteina} />
