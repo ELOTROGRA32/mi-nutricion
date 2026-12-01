@@ -17,6 +17,7 @@ import { HojaRegistroRapido } from './AccionesDiario'
 import PanelHabitual from './Habitual'
 import RegistroTexto from './RegistroTexto'
 import { BloqueReceta, EditorReceta, ListaRecetas } from './Recetas'
+import { PanelLotes } from './Lotes'
 import { db } from '../db/db'
 import { alternarFavorito, esFavorito } from '../db/habitual'
 import { useAvisos } from '../ui/componentes'
@@ -196,6 +197,9 @@ export default function Anadir({
             Crear «{q}»
           </button>
         </section>
+      )}
+      {!q.trim() && lista && (
+        <PanelLotes destino={{ fecha, comidaId }} nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId} hoy={hoy} alAnadido={() => setAnadidos((n) => n + 1)} />
       )}
       {!q.trim() && lista && (
         <PanelHabitual

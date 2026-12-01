@@ -42,6 +42,8 @@ export interface Entrada extends Auditoria {
   nutrientes: Nutrientes; // copia calculada (RN-03)
   estado: 'comida' | 'planificada';
   grupoId?: string;
+  /** Porción de un lote cocinado (REC-03): lo que queda del lote se calcula con estas entradas. */
+  loteId?: string;
   origen: string;
   orden: number;
 }
@@ -103,6 +105,19 @@ export interface Receta extends Auditoria {
   alimentoId: string
 }
 
+/** Lote cocinado de una receta (REC-03). El peso restante se calcula con las entradas que lo usan. */
+export interface Lote extends Auditoria {
+  id: string
+  recetaId: string
+  nombre: string
+  fecha: string // día en que se cocinó
+  pesoTotalG: number
+  /** Nutrientes por 100 g de esta tanda (ingredientes de la receta al cocinarla / peso del lote). */
+  nutrientes100: import('../core/nutricion').Nutrientes
+  raciones?: number
+  terminadoEn?: string
+}
+
 export interface UsoAlimento {
   id?: number;
   alimentoId: string;
@@ -162,7 +177,7 @@ export interface KV {
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 6;
+export const VERSION_ESQUEMA = 7;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -176,6 +191,7 @@ export class NutricionDB extends Dexie {
   pasos!: EntityTable<RegistroPasos, 'id'>;
   entrenos!: EntityTable<SesionEntreno, 'id'>;
   recetas!: EntityTable<Receta, 'id'>;
+  lotes!: EntityTable<Lote, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
@@ -209,6 +225,10 @@ export class NutricionDB extends Dexie {
     // v6 (fase 2, entrega 4): recetas. Solo añade una tabla.
     this.version(6).stores({
       recetas: 'id, nombreNormalizado',
+    });
+    // v7 (fase 2, entrega 5): lotes cocinados. Solo añade una tabla.
+    this.version(7).stores({
+      lotes: 'id, recetaId, fecha',
     });
   }
 }

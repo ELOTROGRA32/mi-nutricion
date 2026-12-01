@@ -12,6 +12,8 @@ import { useConsulta } from '../db/diario'
 import { cambiarCantidad, duplicarReceta, eliminarReceta, guardarReceta, ingredienteDe, listarRecetas, recetaDeAlimento, restaurarReceta, validarReceta } from '../db/recetas'
 import { restanteComida } from '../db/restante'
 import { HojaInferior, useAvisos } from '../ui/componentes'
+import { HojaCocinarLote } from './Lotes'
+import { aISO } from '../core/fechas'
 import { aNumero, Campo, CampoNumero } from '../ui/formulario'
 
 function LineaMacros({ n, titulo }: { n: Nutrientes; titulo: string }) {
@@ -72,6 +74,7 @@ export function EditorReceta({ receta, alGuardado, alCerrar }: { receta?: Receta
   const [reescalando, setReescalando] = useState(false)
   const [clave, setClave] = useState(0)
   const [intentado, setIntentado] = useState(false)
+  const [cocinando, setCocinando] = useState(false)
 
   const datos = { nombre, ingredientes, pesoFinalG: pesoFinal, raciones, pasos }
   const errores = validarReceta(datos)
@@ -164,6 +167,10 @@ export function EditorReceta({ receta, alGuardado, alCerrar }: { receta?: Receta
       </button>
       {receta && (
         <>
+          <button className="boton boton-secundario" onClick={() => setCocinando(true)}>
+            🍳 Cocinar un lote
+          </button>
+          <HojaCocinarLote receta={receta} hoy={aISO(new Date())} abierta={cocinando} alCerrar={() => setCocinando(false)} />
           <button
             className="boton boton-secundario"
             onClick={async () => {

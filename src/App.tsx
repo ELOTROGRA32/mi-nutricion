@@ -14,6 +14,7 @@ import Onboarding from './pantallas/Onboarding'
 import Progreso from './pantallas/Progreso'
 import PantallaEntreno from './pantallas/Entreno'
 import { EditorReceta, ListaRecetas } from './pantallas/Recetas'
+import { TarjetaLotes } from './pantallas/Lotes'
 import type { Receta } from './db/db'
 import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
@@ -91,8 +92,9 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
       )}
       {seccion === 'plan' && (
         <>
+          <TarjetaLotes hoy={aISO(new Date())} />
           <ListaRecetas alAbrir={(r) => setVista({ tipo: 'receta', receta: r })} alNueva={() => setVista({ tipo: 'receta' })} />
-          <p className="pie">Para comer una receta: ＋ → busca su nombre o toca «🍲 Recetas». Planificador de menús y lista de la compra: fase 3.</p>
+          <p className="pie">Para comer una receta: ＋ → busca su nombre o toca «🍲 Recetas». Para un lote: abre la receta → «Cocinar un lote». Planificador de menús y lista de la compra: fase 3.</p>
         </>
       )}
       {seccion === 'entreno' && <PantallaEntreno hoy={aISO(new Date())} modo={perfil.modoEntreno} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />}
