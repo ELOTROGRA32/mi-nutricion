@@ -5,13 +5,16 @@ import type { ComidaReparto } from '../core/objetivos'
 import { borrarTodosLosDatos, exportarDatos, importarDatos, leerCopia, marcarCopiaHecha, nombreArchivoCopia, resumirCopia, ultimaCopia, type CopiaDatos } from '../db/copia'
 import { useConsulta } from '../db/diario'
 import { comidaTieneEntradas, guardarReparto, leerReparto } from '../db/perfil'
+import { compartirArchivo } from '../dispositivo/compartir'
 import { useAvisos } from '../ui/componentes'
+import { TarjetaEquivalencias } from './Equivalencias'
 import { aNumero } from '../ui/formulario'
 
 export default function Ajustes({ alCambiarDatos }: { alCambiarDatos: () => void }) {
   return (
     <>
       <EditorComidas />
+      <TarjetaEquivalencias />
       <CopiaSeguridad alImportado={alCambiarDatos} />
       <BorrarDatos alBorrado={alCambiarDatos} />
     </>
@@ -97,26 +100,8 @@ function EditorComidas() {
 }
 
 // ── Copia de seguridad ──
-async function compartirOBajar(copia: CopiaDatos): Promise<'compartido' | 'descargado' | 'cancelado'> {
-  const json = JSON.stringify(copia)
-  const nombre = nombreArchivoCopia()
-  const archivo = new File([json], nombre, { type: 'application/json' })
-  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean }
-  if (nav.share && nav.canShare?.({ files: [archivo] })) {
-    try {
-      await nav.share({ files: [archivo], title: nombre })
-      return 'compartido'
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return 'cancelado'
-    }
-  }
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nombre
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10000)
-  return 'descargado'
+function compartirOBajar(copia: CopiaDatos) {
+  return compartirArchivo(JSON.stringify(copia), nombreArchivoCopia(), 'application/json')
 }
 
 function haceDias(iso: string): string {

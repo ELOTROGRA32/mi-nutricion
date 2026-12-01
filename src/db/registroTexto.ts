@@ -5,6 +5,7 @@ import { referenciasPara } from '../core/referencias'
 import { buscarAlimentos, cargarBaseAlimentos } from './alimentos'
 import { db, type Alimento, type NutricionDB } from './db'
 import { anadirEntrada, type Destino } from './diario'
+import { equivalenciaDe } from './equivalencias'
 import { unidadPorDefecto } from './habitual'
 
 export interface Propuesta {
@@ -48,9 +49,14 @@ const DEFECTOS: Record<string, string> = {
   huevo: 'Huevo de gallina fresco',
 }
 
-/** Busca el alimento: prefiere el que más has usado; si no, el de por defecto; si no, el mejor resultado. */
-export async function emparejarNombre(nombre: string, base: NutricionDB = db): Promise<{ alimento?: Alimento; alternativas: Alimento[]; conocido: boolean }> {
+/**
+ * Busca el alimento: primero la equivalencia que recordaste (IMP-06); si no, el que más has usado;
+ * si no, el de por defecto; si no, el mejor resultado.
+ */
+export async function emparejarNombre(nombre: string, base: NutricionDB = db): Promise<{ alimento?: Alimento; alternativas: Alimento[]; conocido: boolean; recordado?: boolean }> {
   let alternativas = (await buscarAlimentos(nombre, 6, base)).map((r) => r.item)
+  const recordado = await equivalenciaDe(nombre, base)
+  if (recordado) return { alimento: recordado, alternativas: [recordado, ...alternativas.filter((x) => x.id !== recordado.id)].slice(0, 6), conocido: true, recordado: true }
   const defecto = DEFECTOS[palabras(nombre).map(singular).join(' ')]
   if (defecto) {
     const a = await base.alimentos.where('nombreNormalizado').equals(normalizar(defecto)).first()

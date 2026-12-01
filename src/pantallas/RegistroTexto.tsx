@@ -135,14 +135,14 @@ export default function RegistroTexto({
   )
 }
 
-function FilaPropuesta({ p, alCambiar, alQuitar }: { p: Propuesta; alCambiar: (c: Partial<Propuesta>) => void; alQuitar: () => void }) {
+export function FilaPropuesta<P extends Propuesta>({ p, alCambiar, alQuitar, motivo }: { p: P; alCambiar: (c: Partial<P>) => void; alQuitar: () => void; motivo?: string }) {
   const [busq, setBusq] = useState(p.busqueda)
   const [textoCant, setTextoCant] = useState(p.cantidad !== undefined ? String(redondearGramos(p.cantidad)).replace('.', ',') : '')
 
   const elegir = (a: Alimento | undefined, alternativas = p.alternativas) => {
     // Si la cantidad venía de una porción, se recalcula con las referencias del nuevo alimento.
     const c = p.porcion && (p.nota || p.cantidad === undefined) ? cantidadPara({ porcion: p.porcion }, a) : { cantidad: p.cantidad, unidad: p.unidad, nota: p.nota }
-    alCambiar({ alimento: a, alternativas, conocido: false, ...c })
+    alCambiar({ alimento: a, alternativas, conocido: false, ...c } as Partial<P>)
     if (c.cantidad !== p.cantidad) setTextoCant(c.cantidad !== undefined ? String(redondearGramos(c.cantidad)).replace('.', ',') : '')
   }
 
@@ -198,7 +198,7 @@ function FilaPropuesta({ p, alCambiar, alQuitar }: { p: Propuesta; alCambiar: (c
             aria-label={`Cantidad de ${p.original}`}
             onChange={(e) => {
               setTextoCant(e.target.value)
-              alCambiar({ cantidad: aNumero(e.target.value), nota: undefined })
+              alCambiar({ cantidad: aNumero(e.target.value), nota: undefined } as Partial<P>)
             }}
           />
           <span className="unidad">{p.unidad}</span>
@@ -206,7 +206,7 @@ function FilaPropuesta({ p, alCambiar, alQuitar }: { p: Propuesta; alCambiar: (c
         {kcal !== undefined && <strong>{formatoNumero(kcal)} kcal</strong>}
       </div>
       {p.nota && <p className="pie">{p.nota}</p>}
-      {p.conocido && <p className="pie">Elegido porque ya lo has usado antes.</p>}
+      {motivo ? <p className="pie">{motivo}</p> : p.conocido && <p className="pie">Elegido porque ya lo has usado antes.</p>}
     </section>
   )
 }

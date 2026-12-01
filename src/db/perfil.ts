@@ -76,7 +76,7 @@ export async function guardarPerfil(perfil: Perfil, hoy: Date = new Date(), base
 
 /** Ajuste manual de kcal y macros (el objetivo queda marcado como personalizado). */
 export async function guardarObjetivoManual(
-  valores: { kcal: number; proteina: number; grasa: number; carbohidratos: number },
+  valores: { kcal: number; proteina: number; grasa: number; carbohidratos: number; fibra?: number },
   hoy: Date = new Date(),
   base: NutricionDB = db,
 ): Promise<Objetivo> {

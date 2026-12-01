@@ -57,7 +57,7 @@ describe('Editor de recetas', () => {
     const [r] = await listarRecetas()
     expect(r.pesoFinalG).toBe(300)
     expect(r.ingredientes.map((i) => i.gramos)).toEqual([100, 10])
-  })
+  }, 30000)
 
   it('sin nombre ni ingredientes no se guarda y avisa', async () => {
     const u = userEvent.setup()

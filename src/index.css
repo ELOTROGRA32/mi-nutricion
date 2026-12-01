@@ -1531,3 +1531,32 @@ select.campo {
 .bloque-receta {
   margin-top: 10px;
 }
+
+/* Importar .md (entrega 6) */
+.bloque-importado {
+  border-top: 1px solid var(--borde, #ddd);
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+}
+.tabla-comparar {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tabla-comparar th,
+.tabla-comparar td {
+  text-align: right;
+  padding: 0.3rem 0.25rem;
+}
+.tabla-comparar th[scope='row'] {
+  text-align: left;
+  font-weight: normal;
+}
+.lineas-raras {
+  padding-left: 1.1rem;
+  margin: 0.25rem 0;
+}
+.lineas-raras code {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.85em;
+}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
-import { cleanup, configure, render, screen } from '@testing-library/react'
+import { cleanup, configure, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Perfil } from '../core/plan'
@@ -63,7 +63,7 @@ describe('Ajustes (entrega 10)', () => {
     await u.click(await screen.findByRole('button', { name: 'Quitar Comida' }))
     expect(await screen.findByText(/tiene alimentos registrados y no se puede quitar/)).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Quitar Merienda' }))
-    expect(screen.queryByLabelText('Porcentaje de Merienda')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByLabelText('Porcentaje de Merienda')).not.toBeInTheDocument())
   })
 
   it('exportar una copia la marca como hecha', async () => {

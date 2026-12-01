@@ -13,6 +13,8 @@ import { cambiarCantidad, duplicarReceta, eliminarReceta, guardarReceta, ingredi
 import { restanteComida } from '../db/restante'
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { HojaCocinarLote } from './Lotes'
+import { exportarRecetaMd } from '../core/importarMd'
+import { compartirArchivo, nombreArchivo } from '../dispositivo/compartir'
 import { aISO } from '../core/fechas'
 import { aNumero, Campo, CampoNumero } from '../ui/formulario'
 
@@ -171,6 +173,9 @@ export function EditorReceta({ receta, alGuardado, alCerrar }: { receta?: Receta
             🍳 Cocinar un lote
           </button>
           <HojaCocinarLote receta={receta} hoy={aISO(new Date())} abierta={cocinando} alCerrar={() => setCocinando(false)} />
+          <button className="boton boton-secundario" onClick={() => compartirArchivo(exportarRecetaMd(receta), nombreArchivo(receta.nombre, 'md'), 'text/plain')}>
+            📤 Exportar a .md
+          </button>
           <button
             className="boton boton-secundario"
             onClick={async () => {
