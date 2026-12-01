@@ -1432,3 +1432,49 @@ select.campo {
 .fila-objetivo-pasos .campo-con-unidad {
   flex: 1;
 }
+
+/* ── Entreno (fase 2, entrega 1) ── */
+.fila-sesion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chips-actividad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip.activa {
+  border-color: var(--acento);
+  color: var(--acento);
+}
+
+.acciones-entreno {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.acciones-entreno .boton {
+  margin-top: 8px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.nota-entreno {
+  margin: 6px 0 0;
+  color: var(--acento);
+}
+
+.resumen-sesion {
+  margin: 12px 0;
+}

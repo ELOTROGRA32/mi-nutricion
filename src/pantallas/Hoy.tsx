@@ -12,6 +12,8 @@ import { HojaInferior } from '../ui/componentes'
 import { FilaEntrada, HojaEditarEntrada } from './EntradaDiario'
 import { BarraSeleccion, HojaMenuComida, HojaMenuDia } from './AccionesDiario'
 import { TarjetaPesoHoy } from './Peso'
+import { TarjetaEntrenoHoy } from './Entreno'
+import { useAjusteEntreno, type AjusteDia } from './ajusteEntreno'
 
 function useAhora() {
   const [ahora, setAhora] = useState(() => new Date())
@@ -47,7 +49,8 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
   const semana = semanaDe(fecha)
   const puntos = useConsulta(() => kcalPorDia(semana[0], semana[6]), [semana[0]])
 
-  const objetivo = objetivoEn(historial, fecha)
+  const { ajustar } = useAjusteEntreno(semana[0], semana[6], perfil.modoEntreno)
+  const objetivo = useMemo(() => ajustar(fecha, objetivoEn(historial, fecha)), [ajustar, historial, fecha])
   const resumen = useMemo(() => {
     if (!objetivo || !reparto || !reasignacion || !entradas) return undefined
     return resumirDia({
@@ -60,7 +63,6 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
     })
   }, [objetivo, reparto, reasignacion, entradas, fecha, hoy, ahora])
 
-  void perfil
 
   return (
     <>
@@ -86,7 +88,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
           </button>
           {semana.map((d) => {
             const p = puntos?.[d]
-            const est = estadoPunto(p?.kcal ?? 0, objetivoEn(historial, d)?.kcal, p?.hay ?? false)
+            const est = estadoPunto(p?.kcal ?? 0, ajustar(d, objetivoEn(historial, d))?.kcal, p?.hay ?? false)
             return (
               <button key={d} className={`tira-dia ${d === fecha ? 'activa' : ''} ${d === hoy ? 'es-hoy' : ''}`} onClick={() => setFecha(d)}>
                 <span className="tira-letra">{nombreDiaCorto(d)}</span>
@@ -129,6 +131,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
                 )}
               </div>
             </div>
+            {objetivo && objetivo.extra > 0 && <p className="sub nota-entreno">Incluye +{formatoNumero(objetivo.extra)} kcal por tu entreno</p>}
             <BarraKcal consumidas={resumen.consumido.kcal} objetivo={resumen.objetivo.kcal} estado={resumen.estado} />
             <div className="macros-barras">
               <BarraMacro nombre="Proteínas" c={resumen.consumido.proteina} o={resumen.objetivo.proteina} />
@@ -149,6 +152,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
               alEmpezarSeleccion={(id) => setSeleccion({ comidaId: c.id, ids: [id] })}
             />
           ))}
+          {fecha <= hoy && <TarjetaEntrenoHoy fecha={fecha} modo={perfil.modoEntreno} extra={objetivo?.extra ?? 0} />}
           {fecha <= hoy && <TarjetaPesoHoy fecha={fecha} hoy={hoy} />}
         </>
       )}
@@ -185,6 +189,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
         fecha={fecha}
         hoy={hoy}
         historial={historial}
+        modo={perfil.modoEntreno}
         alElegir={(d) => {
           setFecha(d)
           setCalendario(false)
@@ -302,6 +307,7 @@ function Calendario({
   fecha,
   hoy,
   historial,
+  modo,
   alElegir,
   alCerrar,
 }: {
@@ -309,6 +315,7 @@ function Calendario({
   fecha: string
   hoy: string
   historial: Objetivo[] | undefined
+  modo: Perfil['modoEntreno']
   alElegir: (d: string) => void
   alCerrar: () => void
 }) {
@@ -321,6 +328,7 @@ function Calendario({
   const celdas = cuadriculaMes(mes.anio, mes.mes0)
   const dias = celdas.filter(Boolean) as string[]
   const datos = useConsulta(() => kcalPorDia(dias[0], dias[dias.length - 1]), [mes.anio, mes.mes0])
+  const { ajustar }: { ajustar: AjusteDia } = useAjusteEntreno(dias[0], dias[dias.length - 1], modo)
   const cambiar = (n: number) => {
     const d = new Date(mes.anio, mes.mes0 + n, 1)
     setMes({ anio: d.getFullYear(), mes0: d.getMonth() })
@@ -348,7 +356,7 @@ function Calendario({
           d ? (
             <button key={d} className={`cal-dia ${d === fecha ? 'activa' : ''} ${d === hoy ? 'es-hoy' : ''}`} onClick={() => alElegir(d)}>
               {deISO(d).getDate()}
-              <Punto estado={estadoPunto(datos?.[d]?.kcal ?? 0, objetivoEn(historial, d)?.kcal, datos?.[d]?.hay ?? false)} />
+              <Punto estado={estadoPunto(datos?.[d]?.kcal ?? 0, ajustar(d, objetivoEn(historial, d))?.kcal, datos?.[d]?.hay ?? false)} />
             </button>
           ) : (
             <span key={`h${i}`} />

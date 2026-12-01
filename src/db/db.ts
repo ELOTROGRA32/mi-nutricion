@@ -69,6 +69,23 @@ export interface RegistroPasos extends Auditoria {
   pasos: number;
 }
 
+/** Sesión de entrenamiento (ENT-01…04, fase 2). Guarda la copia del MET y las kcal calculadas con el peso de ese día. */
+export interface SesionEntreno extends Auditoria {
+  id: string
+  fecha: string // AAAA-MM-DD
+  tipo: 'futbol' | 'cardio' | 'fuerza'
+  modalidad?: 'partido' | 'entrenamiento' | 'pachanga'
+  subtipo?: string
+  intensidad?: string
+  minutos: number
+  distanciaKm?: number
+  rpe?: number
+  met: number
+  pesoKg: number
+  kcalNetas: number
+  notas?: string
+}
+
 export interface UsoAlimento {
   id?: number;
   alimentoId: string;
@@ -128,7 +145,7 @@ export interface KV {
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 4;
+export const VERSION_ESQUEMA = 5;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -140,6 +157,7 @@ export class NutricionDB extends Dexie {
   objetivos!: EntityTable<Objetivo, 'id'>;
   habituales!: EntityTable<ComidaHabitual, 'id'>;
   pasos!: EntityTable<RegistroPasos, 'id'>;
+  entrenos!: EntityTable<SesionEntreno, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
@@ -165,6 +183,10 @@ export class NutricionDB extends Dexie {
     // v4 (fase 1, entrega 11): pasos diarios. Solo añade una tabla: no toca los datos existentes.
     this.version(4).stores({
       pasos: 'id, fecha',
+    });
+    // v5 (fase 2, entrega 1): sesiones de entrenamiento. Solo añade una tabla: no toca los datos existentes.
+    this.version(5).stores({
+      entrenos: 'id, fecha',
     });
   }
 }

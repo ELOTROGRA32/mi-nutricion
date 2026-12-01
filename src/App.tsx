@@ -12,6 +12,7 @@ import Hoy from './pantallas/Hoy'
 import MiObjetivo from './pantallas/MiObjetivo'
 import Onboarding from './pantallas/Onboarding'
 import Progreso from './pantallas/Progreso'
+import PantallaEntreno from './pantallas/Entreno'
 import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
@@ -83,7 +84,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
         />
       )}
       {seccion === 'plan' && <Proximamente titulo="Plan" texto="Planificador de menús y lista de la compra (fase 3)." />}
-      {seccion === 'entreno' && <Proximamente titulo="Entreno" texto="Fuerza, cardio y fútbol, con ajuste del objetivo (fase 2)." />}
+      {seccion === 'entreno' && <PantallaEntreno hoy={aISO(new Date())} modo={perfil.modoEntreno} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />}
       {seccion === 'progreso' && (
         <>
           <Progreso perfil={perfil} hoy={aISO(new Date())} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />

@@ -9,6 +9,7 @@ import { formatoNumero } from '../core/nutricion'
 import type { Objetivo } from '../db/db'
 import { totalesPorDia, useConsulta } from '../db/diario'
 import { historialObjetivos } from '../db/perfil'
+import { useAjusteEntreno } from './ajusteEntreno'
 
 type Medida = 'kcal' | 'proteina'
 const W = 340
@@ -27,11 +28,12 @@ export default function TarjetaNutricionDias({ hoy }: { hoy: string }) {
   const desde = sumarDias(hoy, -(periodo - 1))
   const totales = useConsulta(() => totalesPorDia(desde, hoy), [desde, hoy])
   const historial = useConsulta(() => historialObjetivos(), [])
+  const { ajustar } = useAjusteEntreno(desde, hoy)
   if (!totales || !historial) return null
 
   const dias = Array.from({ length: periodo }, (_, i) => sumarDias(desde, i))
   const datos = dias.map((d) => {
-    const o = objetivoDelDia(historial, d)
+    const o = ajustar(d, objetivoDelDia(historial, d))
     const valor = totales[d]?.[medida]
     return { fecha: d, valor, objetivo: o ? (medida === 'kcal' ? o.kcal : o.proteina) : undefined }
   })

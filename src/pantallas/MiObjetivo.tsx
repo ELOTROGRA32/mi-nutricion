@@ -8,6 +8,7 @@ import { guardarObjetivoManual, guardarPerfil, guardarReasignacion, historialObj
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { CampoNumero, Casilla, Segmentado } from '../ui/formulario'
 import ObjetivoExplicado from './ObjetivoExplicado'
+import { guardarFactor, leerFactor } from '../db/entreno'
 import Onboarding from './Onboarding'
 
 const TIPO = { perder: 'Perder grasa', mantener: 'Mantener', ganar: 'Ganar músculo' }
@@ -19,11 +20,13 @@ export default function MiObjetivo({ perfil, alCambiarPerfil }: { perfil: Perfil
   const [editando, setEditando] = useState(false)
   const [manual, setManual] = useState(false)
   const [reasig, setReasig] = useState<ConfigReasignacion>()
+  const [factor, setFactor] = useState<number>()
 
   const recargar = useCallback(async () => {
     setObj(await objetivoVigente())
     setVersiones((await historialObjetivos()).length)
     setReasig(await leerReasignacion())
+    setFactor(await leerFactor())
   }, [])
 
   useEffect(() => {
@@ -80,6 +83,29 @@ export default function MiObjetivo({ perfil, alCambiarPerfil }: { perfil: Perfil
             />
           )}
           <p className="pie">Lo verás en la pantalla «Hoy»: cada comida mostrará su objetivo ajustado.</p>
+        </section>
+      )}
+
+      {factor !== undefined && (
+        <section className="tarjeta">
+          <h2>Entrenamiento</h2>
+          {perfil.modoEntreno === 'entreno' ? (
+            <>
+              <p className="sub">Modo «según entrenamiento»: los días que entrenas se suma a tu objetivo este porcentaje del gasto del entreno (en carbohidratos).</p>
+              <Segmentado
+                opciones={[0.5, 0.6, 0.75, 0.9, 1].map((f) => ({ id: String(f), texto: `${Math.round(f * 100)} %` }))}
+                valor={String(factor)}
+                alCambiar={async (v) => {
+                  setFactor(Number(v))
+                  await guardarFactor(Number(v))
+                  avisar(`Se sumará el ${Math.round(Number(v) * 100)} % del gasto del entreno`)
+                }}
+              />
+              <p className="pie">75 % por defecto: las estimaciones de gasto suelen pasarse un poco, y así no comes de más. La revisión semanal corregirá el resto.</p>
+            </>
+          ) : (
+            <p className="sub">Modo «fijo»: tu nivel de actividad ya incluye tu ejercicio habitual, así que los entrenos que registres no cambian el objetivo. Puedes cambiar al modo «según entrenamiento» en «Editar mis datos y recalcular».</p>
+          )}
         </section>
       )}
 

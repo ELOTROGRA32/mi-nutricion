@@ -119,7 +119,7 @@ export function calcularObjetivo(perfil: Perfil, hoy: Date = new Date()): Objeti
   const avisos = [...r.avisos]
   if (perfil.modoEntreno === 'entreno') {
     avisos.push(
-      'Modo «según entrenamiento»: este objetivo no incluye el ejercicio. Cuando llegue el módulo de entrenamiento (fase 2), los días que entrenes subirá automáticamente. Mientras tanto, si entrenas a menudo, puedes usar el modo «fijo».',
+      'Modo «según entrenamiento»: este es tu objetivo de los días sin ejercicio. Los días que registres un entreno subirá automáticamente (pestaña Entreno o bloque Entreno en Hoy).',
     )
   }
   return {
