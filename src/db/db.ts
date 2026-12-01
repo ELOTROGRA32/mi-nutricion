@@ -105,6 +105,36 @@ export interface Receta extends Auditoria {
   alimentoId: string
 }
 
+/** Revisión semanal (SEG-06): el cálculo de ese día y lo que decidiste. */
+export interface CheckIn extends Auditoria {
+  id: string
+  fecha: string // día en que se hizo la revisión
+  desde: string
+  hasta: string
+  diasValidos: number
+  pesajes: number
+  deltaTendenciaKg?: number
+  kcalMedia?: number
+  kcalEntrenoMedia: number
+  tdeeReal?: number
+  tdeeSuavizado?: number
+  propuestaKcal?: number
+  objetivoAntesKcal: number
+  decision: 'aceptar' | 'mantener' | 'saltar'
+}
+
+/** Fase de objetivo (SEG-07). Sin `fin` = fase actual. */
+export interface Fase extends Auditoria {
+  id: string
+  tipo: 'perder' | 'mantener' | 'ganar'
+  ritmoPctSemana: number
+  inicio: string
+  fin?: string
+  pesoInicio?: number
+  pesoObjetivo?: number
+  resumen?: import('../core/fases').ResumenFase
+}
+
 /** Lote cocinado de una receta (REC-03). El peso restante se calcula con las entradas que lo usan. */
 export interface Lote extends Auditoria {
   id: string
@@ -177,7 +207,7 @@ export interface KV {
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 7;
+export const VERSION_ESQUEMA = 8;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -192,6 +222,8 @@ export class NutricionDB extends Dexie {
   entrenos!: EntityTable<SesionEntreno, 'id'>;
   recetas!: EntityTable<Receta, 'id'>;
   lotes!: EntityTable<Lote, 'id'>;
+  checkins!: EntityTable<CheckIn, 'id'>;
+  fases!: EntityTable<Fase, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
@@ -229,6 +261,11 @@ export class NutricionDB extends Dexie {
     // v7 (fase 2, entrega 5): lotes cocinados. Solo añade una tabla.
     this.version(7).stores({
       lotes: 'id, recetaId, fecha',
+    });
+    // v8 (fase 2, entrega 8): revisiones semanales y fases. Solo añade tablas.
+    this.version(8).stores({
+      checkins: 'id, fecha',
+      fases: 'id, inicio',
     });
   }
 }

@@ -8,7 +8,7 @@ import { db, VERSION_ESQUEMA, type NutricionDB } from './db'
 
 export const CLAVE_ULTIMA_COPIA = 'copia.ultima'
 const CLAVES_EXCLUIDAS = new Set(['base.bedca.version', 'portapapeles.dia'])
-const TABLAS_ID = ['entradas', 'pesos', 'favoritos', 'objetivos', 'habituales', 'pasos', 'entrenos', 'recetas', 'lotes'] as const
+const TABLAS_ID = ['entradas', 'pesos', 'favoritos', 'objetivos', 'habituales', 'pasos', 'entrenos', 'recetas', 'lotes', 'checkins', 'fases'] as const
 
 export interface CopiaDatos {
   app: 'mi-nutricion'
@@ -31,11 +31,14 @@ export interface CopiaDatos {
     recetas?: unknown[]
     /** Desde el esquema 7 (lotes cocinados). */
     lotes?: unknown[]
+    /** Desde el esquema 8 (revisiones semanales y fases). */
+    checkins?: unknown[]
+    fases?: unknown[]
     ajustes: unknown[]
   }
 }
 
-export type ResumenCopia = Record<'entradas' | 'pesos' | 'alimentos' | 'favoritos' | 'habituales' | 'objetivos' | 'pasos' | 'entrenos' | 'recetas' | 'lotes', number> & { dias: number }
+export type ResumenCopia = Record<'entradas' | 'pesos' | 'alimentos' | 'favoritos' | 'habituales' | 'objetivos' | 'pasos' | 'entrenos' | 'recetas' | 'lotes' | 'checkins' | 'fases', number> & { dias: number }
 
 export async function exportarDatos(base: NutricionDB = db): Promise<CopiaDatos> {
   return {
@@ -56,6 +59,8 @@ export async function exportarDatos(base: NutricionDB = db): Promise<CopiaDatos>
       entrenos: await base.entrenos.toArray(),
       recetas: await base.recetas.toArray(),
       lotes: await base.lotes.toArray(),
+      checkins: await base.checkins.toArray(),
+      fases: await base.fases.toArray(),
       ajustes: (await base.ajustes.toArray()).filter((k) => !CLAVES_EXCLUIDAS.has(k.clave)),
     },
   }
@@ -77,7 +82,7 @@ export function leerCopia(texto: string): { copia?: CopiaDatos; error?: string }
   const c = d as Partial<CopiaDatos>
   if (c?.app !== 'mi-nutricion' || typeof c.tablas !== 'object' || !c.tablas) return { error: 'Este archivo no es una copia de Mi Nutrición.' }
   if (typeof c.esquema !== 'number' || c.esquema > VERSION_ESQUEMA) return { error: 'La copia es de una versión más nueva de la app. Actualiza la app y vuelve a intentarlo.' }
-  for (const t of ['alimentos', 'entradas', 'dias', 'pesos', 'usos', 'favoritos', 'objetivos', 'habituales', 'pasos', 'entrenos', 'recetas', 'lotes', 'ajustes'] as const) {
+  for (const t of ['alimentos', 'entradas', 'dias', 'pesos', 'usos', 'favoritos', 'objetivos', 'habituales', 'pasos', 'entrenos', 'recetas', 'lotes', 'checkins', 'fases', 'ajustes'] as const) {
     const v = (c.tablas as Record<string, unknown>)[t]
     if (v !== undefined && !Array.isArray(v)) return { error: `La copia está dañada (${t}).` }
   }
@@ -100,6 +105,8 @@ export function resumirCopia(c: CopiaDatos): ResumenCopia {
     entrenos: ((t.entrenos ?? []) as { borradoEn?: string }[]).filter((p) => !p.borradoEn).length,
     recetas: ((t.recetas ?? []) as { borradoEn?: string }[]).filter((p) => !p.borradoEn).length,
     lotes: ((t.lotes ?? []) as { borradoEn?: string }[]).filter((p) => !p.borradoEn).length,
+    checkins: (t.checkins ?? []).length,
+    fases: (t.fases ?? []).length,
   }
 }
 
@@ -110,7 +117,7 @@ export async function importarDatos(c: CopiaDatos, base: NutricionDB = db): Prom
   let cambios = 0
   const t = c.tablas
   const sinPerfil = !(await base.ajustes.get('perfil'))
-  await base.transaction('rw', [base.alimentos, base.entradas, base.dias, base.pesos, base.usos, base.favoritos, base.objetivos, base.habituales, base.pasos, base.entrenos, base.recetas, base.lotes, base.ajustes], async () => {
+  await base.transaction('rw', [base.alimentos, base.entradas, base.dias, base.pesos, base.usos, base.favoritos, base.objetivos, base.habituales, base.pasos, base.entrenos, base.recetas, base.lotes, base.checkins, base.fases, base.ajustes], async () => {
     const fusionar = async (tabla: (typeof TABLAS_ID)[number] | 'alimentos', filas: unknown[]) => {
       const tb = base.table(tabla)
       for (const f of filas as ConFecha[]) {
@@ -160,8 +167,8 @@ export async function ultimaCopia(base: NutricionDB = db): Promise<string | unde
 
 /** Borra TODOS los datos personales (la base BEDCA se conserva). Solo tras confirmación explícita. */
 export async function borrarTodosLosDatos(base: NutricionDB = db): Promise<void> {
-  await base.transaction('rw', [base.alimentos, base.entradas, base.dias, base.pesos, base.usos, base.favoritos, base.objetivos, base.habituales, base.pasos, base.entrenos, base.recetas, base.lotes, base.ajustes], async () => {
-    await Promise.all([base.entradas.clear(), base.dias.clear(), base.pesos.clear(), base.usos.clear(), base.favoritos.clear(), base.objetivos.clear(), base.habituales.clear(), base.pasos.clear(), base.entrenos.clear(), base.recetas.clear(), base.lotes.clear()])
+  await base.transaction('rw', [base.alimentos, base.entradas, base.dias, base.pesos, base.usos, base.favoritos, base.objetivos, base.habituales, base.pasos, base.entrenos, base.recetas, base.lotes, base.checkins, base.fases, base.ajustes], async () => {
+    await Promise.all([base.entradas.clear(), base.dias.clear(), base.pesos.clear(), base.usos.clear(), base.favoritos.clear(), base.objetivos.clear(), base.habituales.clear(), base.pasos.clear(), base.entrenos.clear(), base.recetas.clear(), base.lotes.clear(), base.checkins.clear(), base.fases.clear()])
     await base.alimentos.filter((a) => a.fuente !== 'bedca').delete()
     const claves = (await base.ajustes.toArray()).map((k) => k.clave).filter((k) => k !== 'base.bedca.version')
     await base.ajustes.bulkDelete(claves)

@@ -16,6 +16,7 @@ import PantallaEntreno from './pantallas/Entreno'
 import { EditorReceta, ListaRecetas } from './pantallas/Recetas'
 import { TarjetaLotes } from './pantallas/Lotes'
 import Importar, { TarjetaImportar } from './pantallas/Importar'
+import PantallaRevision from './pantallas/Revision'
 import type { Receta } from './db/db'
 import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
@@ -41,7 +42,7 @@ export default function App() {
   return <ProveedorAvisos>{perfil === null ? <Onboarding alTerminar={setPerfil} /> : <Principal perfil={perfil} alCambiarPerfil={setPerfil} />}</ProveedorAvisos>
 }
 
-type Vista = { tipo: 'seccion' } | { tipo: 'receta'; receta?: Receta } | { tipo: 'importar' } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
+type Vista = { tipo: 'seccion' } | { tipo: 'receta'; receta?: Receta } | { tipo: 'importar' } | { tipo: 'revision' } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
 
 function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfil: (p: Perfil) => void }) {
   const [seccion, setSeccion] = useState<Seccion>('hoy')
@@ -58,6 +59,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
   }
 
   if (vista.tipo === 'importar') return <Importar alCerrar={volver} />
+  if (vista.tipo === 'revision') return <PantallaRevision hoy={aISO(new Date())} modo={perfil.modoEntreno} alCerrar={volver} />
 
   if (vista.tipo === 'receta') {
     return <EditorReceta key={vista.receta?.id ?? 'nueva'} receta={vista.receta} alCerrar={volver} alGuardado={volver} />
@@ -91,6 +93,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
           perfil={perfil}
           alAbrirPerfil={() => setVista({ tipo: 'perfil' })}
           alAnadir={(comidaId, fecha) => setVista({ tipo: 'anadir', comidaId, fecha })}
+          alAbrirRevision={() => setVista({ tipo: 'revision' })}
         />
       )}
       {seccion === 'plan' && (
@@ -107,6 +110,9 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
           <Progreso perfil={perfil} hoy={aISO(new Date())} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />
           <section className="tarjeta">
             <h2>Accesos</h2>
+            <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'revision' })}>
+              Revisión semanal
+            </button>
             <button className="boton boton-secundario" onClick={() => setVista({ tipo: 'perfil' })}>
               Perfil y objetivo
             </button>

@@ -13,6 +13,7 @@ import { FilaEntrada, HojaEditarEntrada } from './EntradaDiario'
 import { BarraSeleccion, HojaMenuComida, HojaMenuDia } from './AccionesDiario'
 import { TarjetaPesoHoy } from './Peso'
 import { TarjetaEntrenoHoy } from './Entreno'
+import { AvisoRevision } from './Revision'
 import { useAjusteEntreno, type AjusteDia } from './ajusteEntreno'
 
 function useAhora() {
@@ -29,7 +30,7 @@ function objetivoEn(historial: Objetivo[] | undefined, fecha: string): Objetivo 
   return historial?.find((o) => o.vigenteDesde <= fecha)
 }
 
-export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfil; alAbrirPerfil: () => void; alAnadir: (comidaId: string, fecha: string) => void }) {
+export default function Hoy({ perfil, alAbrirPerfil, alAnadir, alAbrirRevision }: { perfil: Perfil; alAbrirPerfil: () => void; alAnadir: (comidaId: string, fecha: string) => void; alAbrirRevision?: () => void }) {
   const ahora = useAhora()
   const hoy = aISO(ahora)
   const [fecha, setFecha] = useState(hoy)
@@ -154,6 +155,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir }: { perfil: Perfi
           ))}
           {fecha <= hoy && <TarjetaEntrenoHoy fecha={fecha} modo={perfil.modoEntreno} />}
           {fecha <= hoy && <TarjetaPesoHoy fecha={fecha} hoy={hoy} />}
+          {fecha === hoy && alAbrirRevision && <AvisoRevision hoy={hoy} alAbrir={alAbrirRevision} />}
         </>
       )}
 

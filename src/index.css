@@ -1560,3 +1560,30 @@ select.campo {
   word-break: break-word;
   font-size: 0.85em;
 }
+
+/* Revisión semanal y fases (entrega 8) */
+.fila-dia-revision {
+  align-items: center;
+  gap: 0.5rem;
+}
+.casilla-pequena {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85em;
+  color: var(--texto-2);
+  white-space: nowrap;
+}
+.enlace-fila {
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.resumen-fase {
+  padding: 0.25rem 0 0.5rem;
+}

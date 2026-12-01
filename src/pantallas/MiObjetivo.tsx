@@ -4,12 +4,13 @@ import { formatoNumero, kcalCalculadas } from '../core/nutricion'
 import { calcularObjetivo, OPCIONES_ACTIVIDAD, type Perfil } from '../core/plan'
 import type { Objetivo } from '../db/db'
 import type { ConfigReasignacion } from '../core/reasignacion'
-import { guardarObjetivoManual, guardarPerfil, guardarReasignacion, historialObjetivos, leerReasignacion, objetivoVigente } from '../db/perfil'
+import { fechaISO, guardarObjetivoManual, guardarPerfil, guardarReasignacion, historialObjetivos, leerReasignacion, objetivoVigente } from '../db/perfil'
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { CampoNumero, Casilla, Segmentado } from '../ui/formulario'
 import ObjetivoExplicado from './ObjetivoExplicado'
 import { guardarFactor, leerFactor } from '../db/entreno'
 import Onboarding from './Onboarding'
+import { TarjetaFases } from './Fases'
 
 const TIPO = { perder: 'Perder grasa', mantener: 'Mantener', ganar: 'Ganar músculo' }
 
@@ -54,6 +55,7 @@ export default function MiObjetivo({ perfil, alCambiarPerfil }: { perfil: Perfil
   return (
     <>
       <ObjetivoExplicado perfil={perfil} calc={calc} personalizado={obj?.personalizado ? obj : undefined} />
+      <TarjetaFases hoy={fechaISO()} alCambiarPerfil={alCambiarPerfil} />
 
       {reasig && (
         <section className="tarjeta">
