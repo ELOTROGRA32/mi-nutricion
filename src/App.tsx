@@ -13,6 +13,8 @@ import MiObjetivo from './pantallas/MiObjetivo'
 import Onboarding from './pantallas/Onboarding'
 import Progreso from './pantallas/Progreso'
 import PantallaEntreno from './pantallas/Entreno'
+import { EditorReceta, ListaRecetas } from './pantallas/Recetas'
+import type { Receta } from './db/db'
 import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
 const Pruebas = lazy(() => import('./pruebas/Pruebas'))
@@ -37,7 +39,7 @@ export default function App() {
   return <ProveedorAvisos>{perfil === null ? <Onboarding alTerminar={setPerfil} /> : <Principal perfil={perfil} alCambiarPerfil={setPerfil} />}</ProveedorAvisos>
 }
 
-type Vista = { tipo: 'seccion' } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
+type Vista = { tipo: 'seccion' } | { tipo: 'receta'; receta?: Receta } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
 
 function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfil: (p: Perfil) => void }) {
   const [seccion, setSeccion] = useState<Seccion>('hoy')
@@ -51,6 +53,10 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
 
   if (vista.tipo === 'anadir' && reparto) {
     return <Anadir comidaInicial={vista.comidaId} fecha={vista.fecha} hoy={aISO(new Date())} reparto={reparto} alCerrar={volver} />
+  }
+
+  if (vista.tipo === 'receta') {
+    return <EditorReceta key={vista.receta?.id ?? 'nueva'} receta={vista.receta} alCerrar={volver} alGuardado={volver} />
   }
 
   if (vista.tipo !== 'seccion' && vista.tipo !== 'anadir') {
@@ -83,7 +89,12 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
           alAnadir={(comidaId, fecha) => setVista({ tipo: 'anadir', comidaId, fecha })}
         />
       )}
-      {seccion === 'plan' && <Proximamente titulo="Plan" texto="Planificador de menús y lista de la compra (fase 3)." />}
+      {seccion === 'plan' && (
+        <>
+          <ListaRecetas alAbrir={(r) => setVista({ tipo: 'receta', receta: r })} alNueva={() => setVista({ tipo: 'receta' })} />
+          <p className="pie">Para comer una receta: ＋ → busca su nombre o toca «🍲 Recetas». Planificador de menús y lista de la compra: fase 3.</p>
+        </>
+      )}
       {seccion === 'entreno' && <PantallaEntreno hoy={aISO(new Date())} modo={perfil.modoEntreno} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />}
       {seccion === 'progreso' && (
         <>
@@ -108,15 +119,6 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
       <p className="pie">Versión {__APP_VERSION__} · uso personal</p>
       <BarraInferior activa={seccion} alCambiar={setSeccion} alAnadir={anadirAhora} />
     </main>
-  )
-}
-
-function Proximamente({ titulo, texto }: { titulo: string; texto: string }) {
-  return (
-    <section className="tarjeta">
-      <h2>{titulo}</h2>
-      <p className="sub">{texto}</p>
-    </section>
   )
 }
 

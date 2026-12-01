@@ -189,7 +189,7 @@ export function RestaurarCopia({ alImportado, texto = 'Importar una copia' }: { 
       {copia && r && (
         <div className="tarjeta-interior">
           <p>
-            Copia del {new Date(copia.exportadoEn).toLocaleDateString('es-ES')}: {r.entradas} alimentos registrados en {r.dias} días, {r.pesos} pesajes, {r.alimentos} alimentos propios, {r.favoritos} favoritos, {r.habituales} comidas habituales, {r.pasos} días de pasos y {r.entrenos} entrenamientos.
+            Copia del {new Date(copia.exportadoEn).toLocaleDateString('es-ES')}: {r.entradas} alimentos registrados en {r.dias} días, {r.pesos} pesajes, {r.alimentos} alimentos propios, {r.favoritos} favoritos, {r.habituales} comidas habituales, {r.pasos} días de pasos, {r.entrenos} entrenamientos y {r.recetas} recetas.
           </p>
           <p className="sub">Se añadirá lo que falte y se conservará todo lo que ya tienes en el móvil (nada se borra).</p>
           <button

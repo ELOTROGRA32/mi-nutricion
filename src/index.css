@@ -1489,3 +1489,45 @@ select.campo {
 .resumen-sesion {
   margin: 12px 0;
 }
+
+/* ── Recetas (fase 2, entrega 4) ── */
+.fila-ingrediente {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--borde);
+  padding: 8px 0;
+}
+
+.fila-ingrediente-nombre {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fila-ingrediente .campo-error {
+  grid-column: 1 / -1;
+}
+
+.campo.cantidad-pequena {
+  width: 80px;
+  text-align: right;
+}
+
+.entrada-eliminar-x {
+  background: none;
+  border: 0;
+  color: var(--texto-2);
+  font-size: 1rem;
+  padding: 8px;
+}
+
+.chip-acento {
+  border-color: var(--acento);
+  color: var(--acento);
+}
+
+.bloque-receta {
+  margin-top: 10px;
+}

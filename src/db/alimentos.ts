@@ -19,6 +19,7 @@ const PRIORIDAD_FUENTE: Record<FuenteDatos, number> = {
   usda: 1,
   propio: 0.5,
   ia_estimado: 0,
+  receta: 3.5, // tus recetas, primero
 }
 
 /** Carga BEDCA en la base local si falta o está desactualizada. Devuelve cuántos alimentos cargó (0 si ya estaba). */

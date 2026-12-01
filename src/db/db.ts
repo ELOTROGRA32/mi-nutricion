@@ -91,6 +91,18 @@ export interface SesionEntreno extends Auditoria {
   notas?: string
 }
 
+/** Receta (REC-01, fase 2). Al guardarla se crea o actualiza su alimento derivado (alimentoId) con los nutrientes por 100 g. */
+export interface Receta extends Auditoria {
+  id: string
+  nombre: string
+  nombreNormalizado: string
+  ingredientes: import('../core/recetas').Ingrediente[]
+  pesoFinalG?: number
+  raciones?: number
+  pasos?: string
+  alimentoId: string
+}
+
 export interface UsoAlimento {
   id?: number;
   alimentoId: string;
@@ -150,7 +162,7 @@ export interface KV {
   valor: unknown;
 }
 
-export const VERSION_ESQUEMA = 5;
+export const VERSION_ESQUEMA = 6;
 
 export class NutricionDB extends Dexie {
   alimentos!: EntityTable<Alimento, 'id'>;
@@ -163,6 +175,7 @@ export class NutricionDB extends Dexie {
   habituales!: EntityTable<ComidaHabitual, 'id'>;
   pasos!: EntityTable<RegistroPasos, 'id'>;
   entrenos!: EntityTable<SesionEntreno, 'id'>;
+  recetas!: EntityTable<Receta, 'id'>;
   /** Perfil, objetivos, preferencias y metadatos (clave-valor) en la fase 0. */
   ajustes!: EntityTable<KV, 'clave'>;
 
@@ -192,6 +205,10 @@ export class NutricionDB extends Dexie {
     // v5 (fase 2, entrega 1): sesiones de entrenamiento. Solo añade una tabla: no toca los datos existentes.
     this.version(5).stores({
       entrenos: 'id, fecha',
+    });
+    // v6 (fase 2, entrega 4): recetas. Solo añade una tabla.
+    this.version(6).stores({
+      recetas: 'id, nombreNormalizado',
     });
   }
 }

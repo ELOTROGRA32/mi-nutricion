@@ -10,6 +10,7 @@ import { formatoNumero, redondearGramos } from '../core/nutricion'
 import type { ComidaReparto } from '../core/objetivos'
 import { actualizarEntrada, duplicarEntrada, eliminarEntrada, eliminarEntradas, restaurarEntrada } from '../db/diario'
 import { HojaInferior, useAvisos } from '../ui/componentes'
+import { desglosarEntrada, deshacerDesglose } from '../db/recetas'
 import { aNumero, Segmentado } from '../ui/formulario'
 
 const UMBRAL = 60
@@ -193,6 +194,22 @@ export function HojaEditarEntrada({ e, reparto, alCerrar }: { e: EntradaResumen 
           >
             Guardar
           </button>
+          {e.alimentoId?.startsWith('receta-') && (
+            <button
+              className="boton boton-secundario"
+              onClick={async () => {
+                try {
+                  const nuevas = await desglosarEntrada(e.id)
+                  avisar(`Desglosado en ${nuevas.length} ingredientes`, () => deshacerDesglose(e.id, nuevas))
+                  cerrar()
+                } catch (err) {
+                  avisar((err as Error).message)
+                }
+              }}
+            >
+              Desglosar en ingredientes
+            </button>
+          )}
           <button
             className="boton boton-secundario"
             onClick={async () => {

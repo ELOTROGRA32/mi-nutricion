@@ -16,11 +16,13 @@ import Escaner from './Escaner'
 import { HojaRegistroRapido } from './AccionesDiario'
 import PanelHabitual from './Habitual'
 import RegistroTexto from './RegistroTexto'
+import { BloqueReceta, EditorReceta, ListaRecetas } from './Recetas'
+import { db } from '../db/db'
 import { alternarFavorito, esFavorito } from '../db/habitual'
 import { useAvisos } from '../ui/componentes'
 import { aNumero, Segmentado } from '../ui/formulario'
 
-const FUENTE: Record<string, string> = { bedca: 'BEDCA', off: 'Open Food Facts', usda: 'USDA', propio: 'Propio', ia_estimado: 'Estimado' }
+const FUENTE: Record<string, string> = { bedca: 'BEDCA', off: 'Open Food Facts', usda: 'USDA', propio: 'Propio', ia_estimado: 'Estimado', receta: 'Tu receta' }
 
 export default function Anadir({
   comidaInicial,
@@ -40,7 +42,7 @@ export default function Anadir({
   const [resultados, setResultados] = useState<Alimento[]>([])
   const [lista, setLista] = useState(false)
   const [ficha, setFicha] = useState<Alimento>()
-  const [modo, setModo] = useState<'buscar' | 'escanear' | 'texto'>('buscar')
+  const [modo, setModo] = useState<'buscar' | 'escanear' | 'texto' | 'recetas' | 'nuevaReceta'>('buscar')
   const [crear, setCrear] = useState<{ codigo?: string; nombre?: string } | null>(null)
   const [rapido, setRapido] = useState(false)
   const [anadidos, setAnadidos] = useState(0)
@@ -105,6 +107,32 @@ export default function Anadir({
     )
   }
 
+  const abrirReceta = async (alimentoId: string) => {
+    const a = await db.alimentos.get(alimentoId)
+    if (a) {
+      setModo('buscar')
+      setFicha(a)
+    }
+  }
+
+  if (modo === 'nuevaReceta') {
+    return <EditorReceta alCerrar={() => setModo('recetas')} alGuardado={(r) => abrirReceta(r.alimentoId)} />
+  }
+
+  if (modo === 'recetas') {
+    return (
+      <main className="pantalla">
+        <header className="pasos-cabecera">
+          <button className="enlace" onClick={() => setModo('buscar')}>
+            ‹ Buscar
+          </button>
+          <span className="sub">{reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId} · {etiquetaFecha(fecha, hoy)}</span>
+        </header>
+        <ListaRecetas titulo="Añadir una receta" alAbrir={(r) => abrirReceta(r.alimentoId)} alNueva={() => setModo('nuevaReceta')} />
+      </main>
+    )
+  }
+
   if (modo === 'escanear') {
     return (
       <Escaner
@@ -147,6 +175,9 @@ export default function Anadir({
         </button>
         <button className="chip" onClick={() => setRapido(true)}>
           ✎ Registro rápido
+        </button>
+        <button className="chip" onClick={() => setModo('recetas')}>
+          🍲 Recetas
         </button>
       </div>
       <HojaRegistroRapido
@@ -321,6 +352,15 @@ function FichaAlimento({
             ]}
             valor={unidad}
             alCambiar={setUnidad}
+          />
+        )}
+        {alimento.fuente === 'receta' && (
+          <BloqueReceta
+            alimento={alimento}
+            fecha={fecha}
+            comidaId={comidaId}
+            nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId}
+            alUsar={(g) => setTexto(String(g))}
           />
         )}
         {refs.length > 0 && (

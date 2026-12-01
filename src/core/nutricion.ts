@@ -22,7 +22,7 @@ export interface Nutrientes {
 }
 
 /** Origen de los datos de un alimento (RN-06, RN-40). */
-export type FuenteDatos = 'bedca' | 'off' | 'usda' | 'propio' | 'ia_estimado';
+export type FuenteDatos = 'bedca' | 'off' | 'usda' | 'propio' | 'ia_estimado' | 'receta';
 
 const CAMPOS_ESCALABLES = [
   'kcal',
