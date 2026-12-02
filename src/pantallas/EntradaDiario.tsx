@@ -12,6 +12,16 @@ import { actualizarEntrada, duplicarEntrada, eliminarEntrada, eliminarEntradas, 
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { desglosarEntrada, deshacerDesglose } from '../db/recetas'
 import { aNumero, Segmentado } from '../ui/formulario'
+import { desmarcarComidas, marcarComidas } from '../db/planificadas'
+
+/** ✓ Comido (con deshacer) para lo planificado. */
+export function useMarcarComido() {
+  const { avisar } = useAvisos()
+  return async (ids: string[], texto: string) => {
+    const m = await marcarComidas(ids)
+    if (m.ids.length) avisar(texto, () => desmarcarComidas(m))
+  }
+}
 
 const UMBRAL = 60
 const ANCHO_BOTON = 96
@@ -36,8 +46,11 @@ export function FilaEntrada({
   alMantener,
   seleccionando = false,
   seleccionada = false,
+  alMarcar,
 }: {
   e: EntradaResumen
+  /** Solo en lo planificado: botón ✓ para pasarlo a comido. */
+  alMarcar?: () => void
   alTocar: () => void
   alMantener?: () => void
   seleccionando?: boolean
@@ -50,6 +63,7 @@ export function FilaEntrada({
   const inicio = useRef<{ x: number; y: number; movido: boolean; largo: boolean } | null>(null)
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined)
   const m = macrosEntrada(e.nutrientes)
+  const planificada = e.estado === 'planificada'
 
   useEffect(() => () => clearTimeout(temporizador.current), [])
   useEffect(() => {
@@ -93,7 +107,7 @@ export function FilaEntrada({
         role={seleccionando ? 'checkbox' : 'button'}
         aria-checked={seleccionando ? seleccionada : undefined}
         tabIndex={0}
-        aria-label={`${e.nombre}, ${textoCantidad(e)}${seleccionando ? '' : '. Tocar para editar'}`}
+        aria-label={`${e.nombre}, ${textoCantidad(e)}${planificada ? ', planificado' : ''}${seleccionando ? '' : '. Tocar para editar'}`}
         onKeyDown={(k) => {
           if (k.key === 'Enter' || k.key === ' ') alTocar()
           if (k.key === 'Delete' && !seleccionando) eliminar(e)
@@ -135,6 +149,21 @@ export function FilaEntrada({
           {seleccionando && <span className={`marca ${seleccionada ? 'si' : ''}`} aria-hidden="true">{seleccionada ? '✓' : ''}</span>}
           <span className="entrada-nombre">{e.nombre}</span>
           <span className={e.tipo === 'manual' ? 'sub' : ''}>{textoCantidad(e)}</span>
+          {planificada && alMarcar && !seleccionando && (
+            <button
+              className="chip marcar-comido"
+              aria-label={`Marcar ${e.nombre} como comido`}
+              onPointerDown={(x) => x.stopPropagation()}
+              onPointerUp={(x) => x.stopPropagation()}
+              onKeyDown={(x) => x.stopPropagation()}
+              onClick={(x) => {
+                x.stopPropagation()
+                alMarcar()
+              }}
+            >
+              ✓
+            </button>
+          )}
         </div>
         <div className="sub">
           {formatoNumero(m.kcal)} kcal · P {formatoNumero(m.proteina, 1)} g · C {formatoNumero(m.carbohidratos, 1)} g · G {formatoNumero(m.grasa, 1)} g
@@ -148,6 +177,7 @@ export function FilaEntrada({
 export function HojaEditarEntrada({ e, reparto, alCerrar }: { e: EntradaResumen | null; reparto: ComidaReparto[]; alCerrar: () => void }) {
   const { avisar } = useAvisos()
   const eliminar = useEliminarConDeshacer()
+  const marcar = useMarcarComido()
   const [texto, setTexto] = useState('')
   const [comidaId, setComidaId] = useState('')
   const [abiertaPara, setAbiertaPara] = useState<string>()
@@ -194,6 +224,22 @@ export function HojaEditarEntrada({ e, reparto, alCerrar }: { e: EntradaResumen 
           >
             Guardar
           </button>
+          {e.estado === 'planificada' && (
+            <>
+              <p className="sub">Planificado: no suma hasta que lo marques como comido.</p>
+              <button
+                className="boton boton-secundario"
+                onClick={async () => {
+                  if (valida && !manual && cantidad !== e.cantidad) await actualizarEntrada(e.id, { cantidad: cantidad!, comidaId })
+                  else if (comidaId !== e.comidaId) await actualizarEntrada(e.id, { comidaId })
+                  await marcar([e.id], `Comido: ${e.nombre}`)
+                  cerrar()
+                }}
+              >
+                ✓ Marcar como comido
+              </button>
+            </>
+          )}
           {e.alimentoId?.startsWith('receta-') && (
             <button
               className="boton boton-secundario"

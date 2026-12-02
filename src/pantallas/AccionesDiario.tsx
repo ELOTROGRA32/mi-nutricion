@@ -19,6 +19,7 @@ import {
   type Destino,
 } from '../db/diario'
 import { eliminarHabitual, guardarComidaHabitual } from '../db/habitual'
+import { copiarAlPlan, vaciarPlan } from '../db/planificadas'
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { Campo, CampoNumero, Segmentado } from '../ui/formulario'
 
@@ -33,6 +34,8 @@ export function HojaDestino({
   reparto,
   alCerrar,
   alElegir,
+  sinComida = false,
+  atajos = [-1, 0, 1],
 }: {
   abierta: boolean
   titulo: string
@@ -41,6 +44,10 @@ export function HojaDestino({
   reparto: ComidaReparto[]
   alCerrar: () => void
   alElegir: (d: Destino) => void
+  /** Solo elegir el día (copiar un día entero). */
+  sinComida?: boolean
+  /** Días respecto a hoy que salen como atajo. */
+  atajos?: number[]
 }) {
   const [fecha, setFecha] = useState(inicial.fecha)
   const [comidaId, setComidaId] = useState(inicial.comidaId)
@@ -55,7 +62,7 @@ export function HojaDestino({
     <HojaInferior abierta={abierta} titulo={titulo} alCerrar={alCerrar}>
       <Campo grupo etiqueta="Día">
         <div className="atajos-fecha">
-          {[-1, 0, 1].map((n) => {
+          {atajos.map((n) => {
             const d = sumarDias(hoy, n)
             return (
               <button key={n} type="button" className={`chip ${fecha === d ? 'activo' : ''}`} onClick={() => setFecha(d)}>
@@ -66,11 +73,14 @@ export function HojaDestino({
         </div>
         <input className="campo" type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} aria-label="Fecha de destino" />
       </Campo>
-      <Campo grupo etiqueta="Comida">
-        <Segmentado opciones={reparto.map((c) => ({ id: c.id, texto: c.nombre }))} valor={comidaId} alCambiar={setComidaId} />
-      </Campo>
+      {!sinComida && (
+        <Campo grupo etiqueta="Comida">
+          <Segmentado opciones={reparto.map((c) => ({ id: c.id, texto: c.nombre }))} valor={comidaId} alCambiar={setComidaId} />
+        </Campo>
+      )}
       <button className="boton" onClick={() => alElegir({ fecha, comidaId })}>
-        {titulo} · {etiquetaFecha(fecha, hoy)}, {reparto.find((c) => c.id === comidaId)?.nombre}
+        {titulo} · {etiquetaFecha(fecha, hoy)}
+        {sinComida ? '' : `, ${reparto.find((c) => c.id === comidaId)?.nombre}`}
       </button>
     </HojaInferior>
   )
@@ -85,7 +95,7 @@ export function HojaMenuComida({
   alCerrar,
   alSeleccionar,
 }: {
-  comida: { id: string; nombre: string; numEntradas: number } | null
+  comida: { id: string; nombre: string; numEntradas: number; numPlanificadas?: number } | null
   fecha: string
   hoy: string
   reparto: ComidaReparto[]
@@ -93,7 +103,7 @@ export function HojaMenuComida({
   alSeleccionar: (comidaId: string) => void
 }) {
   const { avisar } = useAvisos()
-  const [copiar, setCopiar] = useState(false)
+  const [copiar, setCopiar] = useState<false | 'diario' | 'plan'>(false)
   const [guardar, setGuardar] = useState(false)
   const [nombreHabitual, setNombreHabitual] = useState('')
   const [abiertaPara, setAbiertaPara] = useState<string>()
@@ -140,8 +150,11 @@ export function HojaMenuComida({
         >
           Repetir de ayer
         </button>
-        <button className="boton boton-secundario" disabled={comida.numEntradas === 0} onClick={() => setCopiar(true)}>
+        <button className="boton boton-secundario" disabled={comida.numEntradas === 0} onClick={() => setCopiar('diario')}>
           Copiar a…
+        </button>
+        <button className="boton boton-secundario" disabled={comida.numEntradas === 0} onClick={() => setCopiar('plan')}>
+          Planificar en otro día…
         </button>
         <button
           className="boton boton-secundario"
@@ -168,10 +181,23 @@ export function HojaMenuComida({
         >
           Vaciar {comida.nombre.toLowerCase()}
         </button>
+        {(comida.numPlanificadas ?? 0) > 0 && (
+          <button
+            className="boton boton-peligro"
+            onClick={async () => {
+              const ids = await vaciarPlan(fecha, comida.id)
+              alCerrar()
+              avisar(`Quitado lo planificado de ${comida.nombre.toLowerCase()} (${plural(ids.length, 'alimento')})`, () => restaurarEntradas(ids))
+            }}
+          >
+            Quitar lo planificado
+          </button>
+        )}
       </HojaInferior>
       <HojaDestino
-        abierta={copiar}
-        titulo="Copiar"
+        abierta={copiar !== false}
+        titulo={copiar === 'plan' ? 'Planificar' : 'Copiar'}
+        atajos={copiar === 'plan' ? [0, 1, 2] : undefined}
         inicial={{ fecha: sumarDias(fecha, 1), comidaId: comida.id }}
         hoy={hoy}
         reparto={reparto}
@@ -180,10 +206,12 @@ export function HojaMenuComida({
           alCerrar()
         }}
         alElegir={async (d) => {
-          const nuevas = await copiarEntradas(await idsDe(fecha, comida.id), d)
+          const ids = await idsDe(fecha, comida.id)
+          const plan = copiar === 'plan'
+          const nuevas = plan ? await copiarAlPlan(ids, d) : await copiarEntradas(ids, d)
           setCopiar(false)
           alCerrar()
-          avisar(`${plural(nuevas.length, 'alimento')} copiados a ${etiquetaFecha(d.fecha, hoy)}`, () => eliminarEntradas(nuevas))
+          avisar(`${plural(nuevas.length, 'alimento')} ${plan ? 'planificados para' : 'copiados a'} ${etiquetaFecha(d.fecha, hoy)}`, () => eliminarEntradas(nuevas))
         }}
       />
     </>

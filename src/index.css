@@ -989,8 +989,49 @@ h1 {
   -webkit-user-select: none;
 }
 
-.entrada-contenedor.planificada .entrada {
+/* Planificado (fase 3): atenuado y en cursiva; el botón ✓ se ve entero. */
+.entrada-contenedor.planificada .entrada-nombre,
+.entrada-contenedor.planificada .entrada-fila > span:not(.entrada-nombre),
+.entrada-contenedor.planificada .entrada > .sub {
   opacity: 0.55;
+  font-style: italic;
+}
+
+.marcar-comido {
+  padding: 4px 12px;
+  margin-left: 8px;
+  color: var(--acento-texto);
+  border-color: var(--acento-texto);
+}
+
+.plan-semana {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.plan-dia {
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--hundido);
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.75rem;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.plan-dia.activo {
+  border-color: var(--acento-texto);
+  color: var(--acento-texto);
+}
+
+.plan-dia .sub {
+  font-size: 0.7rem;
 }
 
 .entrada-eliminar {

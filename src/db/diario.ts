@@ -86,6 +86,8 @@ export interface DatosNuevaEntrada {
   comidaId: string
   fecha: string
   origen: string
+  /** En el plan (fase 3): no suma ni cuenta como uso hasta marcarla como comida. */
+  plan?: boolean
 }
 
 /** Gramos y nutrientes de una cantidad, respetando si los datos son por 100 g o por 100 ml. */
@@ -110,7 +112,7 @@ export async function anadirEntrada(d: DatosNuevaEntrada, base: NutricionDB = db
     unidad: d.unidad,
     gramos,
     nutrientes,
-    estado: 'comida',
+    estado: d.plan ? 'planificada' : 'comida',
     origen: d.origen,
     orden,
     creadoEn: t,
@@ -118,7 +120,7 @@ export async function anadirEntrada(d: DatosNuevaEntrada, base: NutricionDB = db
   }
   await base.transaction('rw', base.entradas, base.usos, async () => {
     await base.entradas.add(e)
-    await base.usos.add({ alimentoId: d.alimento.id, comidaId: d.comidaId, fechaHora: t, gramos })
+    if (!d.plan) await base.usos.add({ alimentoId: d.alimento.id, comidaId: d.comidaId, fechaHora: t, gramos })
   })
   return e
 }
@@ -173,6 +175,8 @@ export async function cantidadHabitual(alimentoId: string, comidaId?: string, ba
 export interface Destino {
   fecha: string
   comidaId: string
+  /** Añadir al plan de ese día (comidas planificadas, fase 3) en vez de al diario. */
+  plan?: boolean
 }
 
 async function siguienteOrden(d: Destino, base: NutricionDB): Promise<number> {
@@ -188,7 +192,7 @@ export async function copiarEntradas(ids: string[], destino: Destino | ((e: Entr
     for (const e of lista) {
       const d = typeof destino === 'function' ? destino(e) : destino
       const id = crypto.randomUUID()
-      await base.entradas.add({ ...e, id, fecha: d.fecha, comidaId: d.comidaId, estado: 'comida', origen, orden: await siguienteOrden(d, base), creadoEn: t, actualizadoEn: t, borradoEn: undefined })
+      await base.entradas.add({ ...e, id, fecha: d.fecha, comidaId: d.comidaId, estado: e.estado, origen, orden: await siguienteOrden(d, base), creadoEn: t, actualizadoEn: t, borradoEn: undefined })
       nuevas.push(id)
     }
   })
@@ -304,7 +308,7 @@ export async function anadirManual(d: DatosManual, destino: Destino, base: Nutri
       carbohidratosDisponibles: Math.max(0, (d.carbohidratos ?? 0) - (d.fibra ?? 0)),
       ...(d.fibra !== undefined ? { fibra: d.fibra } : {}),
     },
-    estado: 'comida',
+    estado: destino.plan ? 'planificada' : 'comida',
     origen: 'manual',
     orden: await siguienteOrden(destino, base),
     creadoEn: t,

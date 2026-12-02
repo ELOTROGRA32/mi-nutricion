@@ -27,6 +27,9 @@ export interface ComidaDelDia {
   nombre: string
   entradas: EntradaResumen[]
   consumido: ObjetivoMacros
+  /** Lo planificado y aún no marcado como comido (no suma). */
+  planificado: ObjetivoMacros
+  numPlanificadas: number
   objetivo: ObjetivoMacros // ajustado (o el original si la reasignación está desactivada)
   objetivoOriginal: ObjetivoMacros
   terminada: boolean
@@ -38,6 +41,8 @@ export interface ResumenDia {
   objetivo: ObjetivoMacros
   restante: ObjetivoMacros
   estado: EstadoObjetivo
+  /** Total planificado pendiente de marcar. */
+  planificado: ObjetivoMacros
   comidas: ComidaDelDia[]
 }
 
@@ -68,6 +73,13 @@ export function resumirDia(params: {
     porComida[e.comidaId] = sumar(porComida[e.comidaId] ?? cero(), macrosEntrada(e.nutrientes))
     fibra += e.nutrientes.fibra ?? 0
   }
+  const plan: Record<string, { m: ObjetivoMacros; n: number }> = {}
+  for (const e of params.entradas) {
+    if (e.estado !== 'planificada') continue
+    const x = (plan[e.comidaId] ??= { m: cero(), n: 0 })
+    x.m = sumar(x.m, macrosEntrada(e.nutrientes))
+    x.n++
+  }
   const terminadas = comidasTerminadas({
     reparto,
     conRegistros: new Set(comidas.map((e) => e.comidaId)),
@@ -82,11 +94,14 @@ export function resumirDia(params: {
     objetivo,
     restante: restante(objetivo, consumidoTotal),
     estado: estadoKcal(consumidoTotal.kcal, objetivo.kcal),
+    planificado: Object.values(plan).map((x) => x.m).reduce(sumar, cero()),
     comidas: ajustados.map((a) => ({
       id: a.id,
       nombre: a.nombre,
       entradas: params.entradas.filter((e) => e.comidaId === a.id).sort((x, y) => x.orden - y.orden),
       consumido: porComida[a.id] ?? cero(),
+      planificado: plan[a.id]?.m ?? cero(),
+      numPlanificadas: plan[a.id]?.n ?? 0,
       objetivo: a.ajustado,
       objetivoOriginal: a.original,
       terminada: a.terminada,

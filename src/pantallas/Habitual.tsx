@@ -72,7 +72,7 @@ export default function PanelHabitual({
   const anadir = async (s: Sugerencia, origen: 'favorito' | 'reciente' | 'sugerido') => {
     const e = await anadirSugerencia(s, destino, origen)
     const m = macrosEntrada(calcularCantidad(s.alimento, s.cantidad, s.unidad).nutrientes)
-    avisar(`Añadido a ${nombreComida} · ${s.alimento.nombre} · ${formatoNumero(m.kcal)} kcal`, () => eliminarEntrada(e.id))
+    avisar(`${destino.plan ? 'Planificado en' : 'Añadido a'} ${nombreComida} · ${s.alimento.nombre} · ${formatoNumero(m.kcal)} kcal`, () => eliminarEntrada(e.id))
     alAnadido()
   }
 
@@ -103,7 +103,7 @@ export default function PanelHabitual({
 
   return (
     <div className="panel-habitual">
-      {propuesta && <TarjetaPropuesta key={propuesta.clave} p={propuesta} nombreComida={nombreComida} hoy={hoy} />}
+      {propuesta && !destino.plan && <TarjetaPropuesta key={propuesta.clave} p={propuesta} nombreComida={nombreComida} hoy={hoy} />}
       {(habs.length > 0 || favoritos.length > 0) && (
         <div className="panel-habitual-editar">
           <button className="enlace" onClick={() => setEditar((v) => !v)}>
@@ -145,7 +145,7 @@ export default function PanelHabitual({
                   aria-label={`Añadir ${c.nombre}`}
                   onClick={async () => {
                     const ids = await anadirHabitual(c.id, destino)
-                    avisar(`Añadido a ${nombreComida} · ${c.nombre} · ${formatoNumero(kcalHabitual(c))} kcal`, () => eliminarEntradas(ids))
+                    avisar(`${destino.plan ? 'Planificado en' : 'Añadido a'} ${nombreComida} · ${c.nombre} · ${formatoNumero(kcalHabitual(c))} kcal`, () => eliminarEntradas(ids))
                     alAnadido()
                   }}
                 >

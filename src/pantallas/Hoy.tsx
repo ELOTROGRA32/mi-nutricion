@@ -9,7 +9,7 @@ import { entradasDelDia, kcalPorDia, useConsulta } from '../db/diario'
 import { historialObjetivos, leerReasignacion, leerReparto } from '../db/perfil'
 import type { Objetivo } from '../db/db'
 import { HojaInferior } from '../ui/componentes'
-import { FilaEntrada, HojaEditarEntrada } from './EntradaDiario'
+import { FilaEntrada, HojaEditarEntrada, useMarcarComido } from './EntradaDiario'
 import { BarraSeleccion, HojaMenuComida, HojaMenuDia } from './AccionesDiario'
 import { TarjetaPesoHoy } from './Peso'
 import { TarjetaEntrenoHoy } from './Entreno'
@@ -174,7 +174,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir, alAbrirRevision }
         <HojaMenuComida
           comida={(() => {
             const c = resumen.comidas.find((x) => x.id === menuComida)
-            return c ? { id: c.id, nombre: c.nombre, numEntradas: c.entradas.filter((e) => e.estado === 'comida').length } : null
+            return c ? { id: c.id, nombre: c.nombre, numEntradas: c.entradas.filter((e) => e.estado === 'comida').length, numPlanificadas: c.numPlanificadas } : null
           })()}
           fecha={fecha}
           hoy={hoy}
@@ -275,6 +275,8 @@ function TarjetaComida({
   alEmpezarSeleccion: (id: string) => void
 }) {
   const seleccionando = seleccion !== null
+  const marcar = useMarcarComido()
+  const planificadas = c.entradas.filter((e) => e.estado === 'planificada')
   return (
     <section className={`tarjeta comida ${c.terminada ? 'terminada' : ''}`}>
       <div className="comida-cabecera">
@@ -290,6 +292,7 @@ function TarjetaComida({
             </div>
           )}
           {c.terminada && <div className="comida-ajuste">Terminada{c.entradas.length === 0 ? ' · sin registros' : ''}</div>}
+          {c.numPlanificadas > 0 && <div className="comida-ajuste">Planificado: {formatoNumero(c.planificado.kcal)} kcal sin marcar</div>}
         </div>
         <div className="comida-botones">
           <button className="menu-puntos-comida" onClick={alMenu} aria-label={`Opciones de ${c.nombre}`}>
@@ -308,8 +311,14 @@ function TarjetaComida({
           seleccionada={seleccion?.ids.includes(e.id) ?? false}
           alTocar={() => (seleccionando ? alAlternar(e.id) : alEditar(e))}
           alMantener={() => alEmpezarSeleccion(e.id)}
+          alMarcar={() => marcar([e.id], `Comido: ${e.nombre}`)}
         />
       ))}
+      {planificadas.length > 1 && !seleccionando && (
+        <button className="boton boton-secundario" onClick={() => marcar(planificadas.map((e) => e.id), `${c.nombre}: ${planificadas.length} alimentos marcados como comidos`)}>
+          ✓ Todo lo planificado, comido
+        </button>
+      )}
     </section>
   )
 }

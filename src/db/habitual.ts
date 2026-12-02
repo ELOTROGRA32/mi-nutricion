@@ -79,7 +79,7 @@ export async function recientes(comidaId: string, limite = 8, base: NutricionDB 
 
 /** Añade una sugerencia (favorito o reciente) con su cantidad, sin pasar por la ficha. */
 export function anadirSugerencia(s: Sugerencia, destino: Destino, origen: 'favorito' | 'reciente' | 'sugerido', base: NutricionDB = db): Promise<Entrada> {
-  return anadirEntrada({ alimento: s.alimento, cantidad: s.cantidad, unidad: s.unidad, comidaId: destino.comidaId, fecha: destino.fecha, origen }, base)
+  return anadirEntrada({ alimento: s.alimento, cantidad: s.cantidad, unidad: s.unidad, comidaId: destino.comidaId, fecha: destino.fecha, origen, plan: destino.plan }, base)
 }
 
 // ── Comidas habituales ──
@@ -118,8 +118,8 @@ export async function anadirHabitual(id: string, destino: Destino, base: Nutrici
     let orden = await base.entradas.where({ fecha: destino.fecha, comidaId: destino.comidaId }).count()
     for (const i of c.items) {
       const nid = crypto.randomUUID()
-      await base.entradas.add({ id: nid, fecha: destino.fecha, comidaId: destino.comidaId, tipo: i.tipo, alimentoId: i.alimentoId, nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, gramos: i.gramos, nutrientes: i.nutrientes, estado: 'comida', origen: 'habitual', orden: orden++, creadoEn: t, actualizadoEn: t })
-      if (i.alimentoId) await base.usos.add({ alimentoId: i.alimentoId, comidaId: destino.comidaId, fechaHora: t, gramos: i.gramos })
+      await base.entradas.add({ id: nid, fecha: destino.fecha, comidaId: destino.comidaId, tipo: i.tipo, alimentoId: i.alimentoId, nombre: i.nombre, cantidad: i.cantidad, unidad: i.unidad, gramos: i.gramos, nutrientes: i.nutrientes, estado: destino.plan ? 'planificada' : 'comida', origen: 'habitual', orden: orden++, creadoEn: t, actualizadoEn: t })
+      if (i.alimentoId && !destino.plan) await base.usos.add({ alimentoId: i.alimentoId, comidaId: destino.comidaId, fechaHora: t, gramos: i.gramos })
       ids.push(nid)
     }
   })

@@ -31,12 +31,15 @@ export default function Anadir({
   hoy,
   reparto,
   alCerrar,
+  plan = false,
 }: {
   comidaInicial: string
   fecha: string
   hoy: string
   reparto: ComidaReparto[]
   alCerrar: () => void
+  /** Añadir al plan de ese día (comidas planificadas) en vez de al diario. */
+  plan?: boolean
 }) {
   const [comidaId, setComidaId] = useState(comidaInicial)
   const [q, setQ] = useState('')
@@ -85,6 +88,7 @@ export default function Anadir({
         reparto={reparto}
         fecha={fecha}
         hoy={hoy}
+        plan={plan}
         alCambiarComida={setComidaId}
         alVolver={() => setFicha(undefined)}
         alAnadido={() => {
@@ -151,7 +155,7 @@ export default function Anadir({
         <button className="enlace" onClick={alCerrar}>
           ‹ {anadidos > 0 ? 'Hecho' : 'Cerrar'}
         </button>
-        <span className="sub">{etiquetaFecha(fecha, hoy)}</span>
+        <span className="sub">{plan ? `Plan · ${etiquetaFecha(fecha, hoy)}` : etiquetaFecha(fecha, hoy)}</span>
       </header>
       <Segmentado opciones={reparto.map((c) => ({ id: c.id, texto: c.nombre }))} valor={comidaId} alCambiar={setComidaId} />
       <input
@@ -165,9 +169,11 @@ export default function Anadir({
         enterKeyHint="search"
       />
       <div className="acciones-anadir">
-        <button className="chip" onClick={() => setModo('texto')}>
-          🎙 Dictar o escribir
-        </button>
+        {!plan && (
+          <button className="chip" onClick={() => setModo('texto')}>
+            🎙 Dictar o escribir
+          </button>
+        )}
         <button className="chip" onClick={() => setModo('escanear')}>
           📷 Escanear código
         </button>
@@ -183,7 +189,7 @@ export default function Anadir({
       </div>
       <HojaRegistroRapido
         abierta={rapido}
-        destino={{ fecha, comidaId }}
+        destino={{ fecha, comidaId, plan }}
         nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId}
         alCerrar={() => {
           setRapido(false)
@@ -198,12 +204,12 @@ export default function Anadir({
           </button>
         </section>
       )}
-      {!q.trim() && lista && (
-        <PanelLotes destino={{ fecha, comidaId }} nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId} hoy={hoy} alAnadido={() => setAnadidos((n) => n + 1)} />
+      {!q.trim() && lista && !plan && (
+        <PanelLotes destino={{ fecha, comidaId, plan }} nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId} hoy={hoy} alAnadido={() => setAnadidos((n) => n + 1)} />
       )}
       {!q.trim() && lista && (
         <PanelHabitual
-          destino={{ fecha, comidaId }}
+          destino={{ fecha, comidaId, plan }}
           nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId}
           hoy={hoy}
           alAbrir={setFicha}
@@ -238,6 +244,7 @@ function FichaAlimento({
   reparto,
   fecha,
   hoy,
+  plan,
   alCambiarComida,
   alVolver,
   alAnadido,
@@ -247,6 +254,7 @@ function FichaAlimento({
   reparto: ComidaReparto[]
   fecha: string
   hoy: string
+  plan: boolean
   alCambiarComida: (id: string) => void
   alVolver: () => void
   alAnadido: () => void
@@ -294,10 +302,10 @@ function FichaAlimento({
 
   const anadir = async () => {
     if (!valida) return
-    const e = await anadirEntrada({ alimento, cantidad: cantidad!, unidad, comidaId, fecha, origen: 'busqueda' })
+    const e = await anadirEntrada({ alimento, cantidad: cantidad!, unidad, comidaId, fecha, origen: plan ? 'plan' : 'busqueda', plan })
     const nombreComida = reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId
     avisar(
-      `Añadido a ${nombreComida} · ${formatoNumero(m.kcal)} kcal · P ${formatoNumero(m.proteina)} · C ${formatoNumero(m.carbohidratos)} · G ${formatoNumero(m.grasa)}`,
+      `${plan ? 'Planificado en' : 'Añadido a'} ${nombreComida} · ${formatoNumero(m.kcal)} kcal · P ${formatoNumero(m.proteina)} · C ${formatoNumero(m.carbohidratos)} · G ${formatoNumero(m.grasa)}`,
       () => eliminarEntrada(e.id),
     )
     alAnadido()
@@ -424,7 +432,7 @@ function FichaAlimento({
       <section className="tarjeta">
         <Segmentado opciones={reparto.map((c) => ({ id: c.id, texto: c.nombre }))} valor={comidaId} alCambiar={alCambiarComida} />
         <button className="boton" disabled={!valida} onClick={anadir}>
-          Añadir {valida ? `${formatoNumero(redondearGramos(cantidad!), cantidad! < 10 ? 1 : 0)} ${unidad}` : ''} a {reparto.find((c) => c.id === comidaId)?.nombre}
+          {plan ? 'Planificar' : 'Añadir'} {valida ? `${formatoNumero(redondearGramos(cantidad!), cantidad! < 10 ? 1 : 0)} ${unidad}` : ''} a {reparto.find((c) => c.id === comidaId)?.nombre}
         </button>
       </section>
     </main>

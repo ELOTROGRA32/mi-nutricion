@@ -17,6 +17,7 @@ import { EditorReceta, ListaRecetas } from './pantallas/Recetas'
 import { TarjetaLotes } from './pantallas/Lotes'
 import Importar, { TarjetaImportar } from './pantallas/Importar'
 import PantallaRevision from './pantallas/Revision'
+import PlanDia from './pantallas/Plan'
 import type { Receta } from './db/db'
 import { BarraInferior, ProveedorAvisos, type Seccion } from './ui/componentes'
 
@@ -42,11 +43,12 @@ export default function App() {
   return <ProveedorAvisos>{perfil === null ? <Onboarding alTerminar={setPerfil} /> : <Principal perfil={perfil} alCambiarPerfil={setPerfil} />}</ProveedorAvisos>
 }
 
-type Vista = { tipo: 'seccion' } | { tipo: 'receta'; receta?: Receta } | { tipo: 'importar' } | { tipo: 'revision' } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string }
+type Vista = { tipo: 'seccion' } | { tipo: 'receta'; receta?: Receta } | { tipo: 'importar' } | { tipo: 'revision' } | { tipo: 'perfil' } | { tipo: 'ajustes' } | { tipo: 'estado' } | { tipo: 'pruebas' } | { tipo: 'anadir'; comidaId: string; fecha: string; plan?: boolean }
 
 function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfil: (p: Perfil) => void }) {
   const [seccion, setSeccion] = useState<Seccion>('hoy')
   const [vista, setVista] = useState<Vista>({ tipo: 'seccion' })
+  const [fechaPlan, setFechaPlan] = useState<string>()
   const volver = () => setVista({ tipo: 'seccion' })
   const reparto = useConsulta(() => leerReparto(), [])
   const anadirAhora = () => {
@@ -55,7 +57,7 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
   }
 
   if (vista.tipo === 'anadir' && reparto) {
-    return <Anadir comidaInicial={vista.comidaId} fecha={vista.fecha} hoy={aISO(new Date())} reparto={reparto} alCerrar={volver} />
+    return <Anadir comidaInicial={vista.comidaId} fecha={vista.fecha} hoy={aISO(new Date())} reparto={reparto} alCerrar={volver} plan={vista.plan} />
   }
 
   if (vista.tipo === 'importar') return <Importar alCerrar={volver} />
@@ -98,10 +100,11 @@ function Principal({ perfil, alCambiarPerfil }: { perfil: Perfil; alCambiarPerfi
       )}
       {seccion === 'plan' && (
         <>
+          <PlanDia perfil={perfil} hoy={aISO(new Date())} fecha={fechaPlan} alCambiarFecha={setFechaPlan} alAnadir={(comidaId, fecha) => setVista({ tipo: 'anadir', comidaId, fecha, plan: true })} />
           <TarjetaLotes hoy={aISO(new Date())} />
           <ListaRecetas alAbrir={(r) => setVista({ tipo: 'receta', receta: r })} alNueva={() => setVista({ tipo: 'receta' })} />
           <TarjetaImportar alImportar={() => setVista({ tipo: 'importar' })} />
-          <p className="pie">Para comer una receta: ＋ → busca su nombre o toca «🍲 Recetas». Para un lote: abre la receta → «Cocinar un lote». Planificador de menús y lista de la compra: fase 3.</p>
+          <p className="pie">Para comer una receta: ＋ → busca su nombre o toca «🍲 Recetas». Para un lote: abre la receta → «Cocinar un lote». Próximamente: importar el menú que te haga un chat y la lista de la compra.</p>
         </>
       )}
       {seccion === 'entreno' && <PantallaEntreno hoy={aISO(new Date())} modo={perfil.modoEntreno} alAbrirPerfil={() => setVista({ tipo: 'perfil' })} />}
