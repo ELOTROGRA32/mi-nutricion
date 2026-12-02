@@ -3,7 +3,9 @@
  * cantidad habitual (ALI-08) y comidas habituales guardadas (REC-04, manual).
  */
 import { macrosEntrada } from '../core/dia'
+import { sumarDias } from '../core/fechas'
 import { esLiquido } from '../core/referencias'
+import { claveGrupo, detectarRepetidas, puntuarSugerencias, VENTANA_REPETIDAS, VENTANA_SUGERENCIAS, type ComidaRepetida, type UsoDiario } from '../core/sugerencias'
 import { ahoraISO, db, type Alimento, type ComidaHabitual, type Entrada, type Favorito, type NutricionDB } from './db'
 import { anadirEntrada, cantidadHabitual, entradasDelDia, type Destino } from './diario'
 
@@ -76,13 +78,15 @@ export async function recientes(comidaId: string, limite = 8, base: NutricionDB 
 }
 
 /** Añade una sugerencia (favorito o reciente) con su cantidad, sin pasar por la ficha. */
-export function anadirSugerencia(s: Sugerencia, destino: Destino, origen: 'favorito' | 'reciente', base: NutricionDB = db): Promise<Entrada> {
+export function anadirSugerencia(s: Sugerencia, destino: Destino, origen: 'favorito' | 'reciente' | 'sugerido', base: NutricionDB = db): Promise<Entrada> {
   return anadirEntrada({ alimento: s.alimento, cantidad: s.cantidad, unidad: s.unidad, comidaId: destino.comidaId, fecha: destino.fecha, origen }, base)
 }
 
 // ── Comidas habituales ──
-export async function guardarComidaHabitual(nombre: string, fecha: string, comidaId: string, base: NutricionDB = db): Promise<ComidaHabitual> {
-  const entradas = (await entradasDelDia(fecha, base)).filter((e) => e.comidaId === comidaId && e.estado === 'comida')
+export async function guardarComidaHabitual(nombre: string, fecha: string, comidaId: string, base: NutricionDB = db, soloAlimentos?: string[]): Promise<ComidaHabitual> {
+  const entradas = (await entradasDelDia(fecha, base)).filter(
+    (e) => e.comidaId === comidaId && e.estado === 'comida' && (!soloAlimentos || (!!e.alimentoId && soloAlimentos.includes(e.alimentoId))),
+  )
   if (entradas.length === 0) throw new Error('La comida está vacía')
   const t = ahoraISO()
   const c: ComidaHabitual = {
@@ -127,4 +131,70 @@ export async function eliminarHabitual(id: string, base: NutricionDB = db): Prom
 }
 export async function restaurarHabitual(id: string, base: NutricionDB = db): Promise<void> {
   await base.habituales.update(id, { borradoEn: undefined })
+}
+
+// ── Sugerencias por comida y día de la semana (ALI-08, RN-44) ──
+async function usosDiario(desde: string, hasta: string, base: NutricionDB): Promise<UsoDiario[]> {
+  const es = await base.entradas.where('fecha').between(desde, hasta, true, true).toArray()
+  return es.filter((e) => !e.borradoEn && e.estado === 'comida' && e.alimentoId).map((e) => ({ alimentoId: e.alimentoId!, comidaId: e.comidaId, fecha: e.fecha }))
+}
+
+/** Lo que sueles comer en esa comida ese día de la semana, sin lo que ya está apuntado en ella. */
+export async function sugeridos(destino: Destino, limite = 6, base: NutricionDB = db): Promise<Sugerencia[]> {
+  const usos = await usosDiario(sumarDias(destino.fecha, -VENTANA_SUGERENCIAS), destino.fecha, base)
+  const yaEstan = new Set(usos.filter((u) => u.fecha === destino.fecha && u.comidaId === destino.comidaId).map((u) => u.alimentoId))
+  const top = puntuarSugerencias(usos, destino.comidaId, destino.fecha, limite + yaEstan.size).filter((t) => !yaEstan.has(t.alimentoId)).slice(0, limite)
+  const alimentos = await base.alimentos.bulkGet(top.map((t) => t.alimentoId))
+  const r: Sugerencia[] = []
+  for (const a of alimentos) {
+    if (!a || a.borradoEn) continue
+    const h = await cantidadHabitual(a.id, destino.comidaId, base)
+    r.push({ alimento: a, cantidad: h ?? 100, unidad: unidadPorDefecto(a) })
+  }
+  return r
+}
+
+// ── Propuesta de guardar una comida que repites (REC-04, RN-45) ──
+const CLAVE_RECHAZOS = 'habituales.rechazos'
+
+export interface PropuestaHabitual extends ComidaRepetida {
+  nombres: string[]
+}
+
+async function leerRechazos(base: NutricionDB): Promise<Record<string, string>> {
+  return ((await base.ajustes.get(CLAVE_RECHAZOS))?.valor as Record<string, string> | undefined) ?? {}
+}
+
+/** La comida repetida (≥ 2 alimentos, ≥ 3 veces en 30 días) que aún no está guardada ni rechazada hace < 30 días. */
+export async function propuestaHabitual(comidaId: string, hoy: string, base: NutricionDB = db): Promise<PropuestaHabitual | undefined> {
+  const usos = await usosDiario(sumarDias(hoy, -VENTANA_REPETIDAS), hoy, base)
+  const rechazos = await leerRechazos(base)
+  const guardadas = new Set((await listarHabituales(base)).map((c) => claveGrupo(c.comidaSugerida, c.items.filter((i) => i.alimentoId).map((i) => i.alimentoId!))))
+  const limite = sumarDias(hoy, -VENTANA_REPETIDAS)
+  const g = detectarRepetidas(usos, hoy).find((x) => x.comidaId === comidaId && !guardadas.has(x.clave) && !(rechazos[x.clave] && rechazos[x.clave] > limite))
+  if (!g) return undefined
+  // En el orden en que se apuntaron la última vez.
+  const orden = (await entradasDelDia(g.ultimaFecha, base)).filter((e) => e.comidaId === comidaId).sort((a, b) => a.orden - b.orden).map((e) => e.alimentoId)
+  const ids = [...g.alimentoIds].sort((a, b) => orden.indexOf(a) - orden.indexOf(b))
+  const alimentos = await base.alimentos.bulkGet(ids)
+  return { ...g, alimentoIds: ids, nombres: alimentos.map((a, i) => a?.nombre ?? ids[i]) }
+}
+
+export const nombrePropuesta = (p: PropuestaHabitual) => (p.nombres.length > 3 ? `${p.nombres.slice(0, 3).join(' + ')}…` : p.nombres.join(' + '))
+
+export async function aceptarPropuesta(p: PropuestaHabitual, nombre: string, base: NutricionDB = db): Promise<ComidaHabitual> {
+  return guardarComidaHabitual(nombre, p.ultimaFecha, p.comidaId, base, p.alimentoIds)
+}
+
+/** «No, gracias»: no se vuelve a proponer en 30 días. */
+export async function rechazarPropuesta(p: PropuestaHabitual, hoy: string, base: NutricionDB = db): Promise<void> {
+  const r = await leerRechazos(base)
+  r[p.clave] = hoy
+  await base.ajustes.put({ clave: CLAVE_RECHAZOS, valor: r })
+}
+
+export async function deshacerRechazo(p: PropuestaHabitual, base: NutricionDB = db): Promise<void> {
+  const r = await leerRechazos(base)
+  delete r[p.clave]
+  await base.ajustes.put({ clave: CLAVE_RECHAZOS, valor: r })
 }

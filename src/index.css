@@ -7,12 +7,54 @@
   --acento: #f5c518;
   --ok: #4caf50;
   --aviso: #e0a84a;
+  --superficie: #2a2a2a;
+  --superficie-2: #3a3a3a;
+  --hundido: #161616;
+  --suave: #4a4a4a;
+  --suave-2: #8a8a8a;
+  --aviso-fondo: #2a2510;
+  --peligro: #ff8a80;
+  --peligro-fondo: #3a1d1a;
+  --velo: rgba(24, 24, 24, 0.93);
+  --linea: rgba(255, 255, 255, 0.5);
+  --linea-suave: rgba(255, 255, 255, 0.12);
+  --linea-fuerte: rgba(255, 255, 255, 0.7);
+  --acento-texto: #f5c518;
+  --toast-fondo: #f2f2f2;
+  --toast-texto: #111;
   color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   background: var(--fondo);
   color: var(--texto);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Tema claro (CONF-02): se activa con data-tema="claro" en <html>. */
+:root[data-tema='claro'] {
+  --fondo: #f2f2f5;
+  --tarjeta: #ffffff;
+  --borde: #dedee3;
+  --texto: #161616;
+  --texto-2: #5f6368;
+  --ok: #2e7d32;
+  --aviso: #b26a00;
+  --superficie: #ececf0;
+  --superficie-2: #dcdce2;
+  --hundido: #f6f6f8;
+  --suave: #c4c4ca;
+  --suave-2: #9a9aa2;
+  --aviso-fondo: #fff6d6;
+  --peligro: #c62828;
+  --peligro-fondo: #fde4e1;
+  --velo: rgba(250, 250, 252, 0.94);
+  --linea: rgba(0, 0, 0, 0.45);
+  --linea-suave: rgba(0, 0, 0, 0.1);
+  --linea-fuerte: rgba(0, 0, 0, 0.6);
+  --acento-texto: #8a6d00;
+  --toast-fondo: #222;
+  --toast-texto: #f2f2f2;
+  color-scheme: light;
 }
 
 * {
@@ -105,7 +147,7 @@ h1 {
 }
 
 .macros div {
-  background: #262626;
+  background: var(--superficie);
   border-radius: 12px;
   padding: 10px 4px;
 }
@@ -141,7 +183,7 @@ h1 {
 }
 
 .pestanas button.activa {
-  background: #2e2e2e;
+  background: var(--superficie);
   color: var(--texto);
   font-weight: 600;
 }
@@ -165,7 +207,7 @@ h1 {
 .enlace {
   border: 0;
   background: none;
-  color: var(--acento);
+  color: var(--acento-texto);
   font: inherit;
 }
 
@@ -176,7 +218,7 @@ h1 {
   border: 1px solid var(--borde);
   border-radius: 12px;
   padding: 12px;
-  background: #161616;
+  background: var(--hundido);
   color: var(--texto);
   font: inherit;
   font-size: 16px; /* evita el zoom automático de iOS */
@@ -186,7 +228,7 @@ h1 {
   width: 100%;
   border-radius: 14px;
   margin-top: 10px;
-  background: #000;
+  background: var(--hundido);
 }
 
 .resultado {
@@ -231,7 +273,7 @@ h1 {
   width: 40px;
   height: 5px;
   border-radius: 3px;
-  background: #444;
+  background: var(--suave);
   margin: 4px auto 12px;
 }
 
@@ -251,8 +293,8 @@ h1 {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  background: #f2f2f2;
-  color: #111;
+  background: var(--toast-fondo);
+  color: var(--toast-texto);
   border-radius: 14px;
   padding: 12px 16px;
   font-size: 0.95rem;
@@ -276,7 +318,7 @@ h1 {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: center;
-  background: rgba(30, 30, 30, 0.92);
+  background: var(--velo);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--borde);
@@ -300,8 +342,8 @@ h1 {
 }
 
 .barra-boton.activa {
-  color: var(--acento);
-  background: #2a2a2a;
+  color: var(--acento-texto);
+  background: var(--superficie);
 }
 
 .barra-icono {
@@ -364,7 +406,7 @@ h1 {
 
 .campo-error {
   font-size: 0.8rem;
-  color: #ff8a80;
+  color: var(--peligro);
 }
 
 .campo-con-unidad {
@@ -384,7 +426,7 @@ h1 {
 .segmentado {
   display: flex;
   gap: 4px;
-  background: #161616;
+  background: var(--hundido);
   border: 1px solid var(--borde);
   border-radius: 12px;
   padding: 4px;
@@ -418,7 +460,7 @@ h1 {
   border: 1px solid var(--borde);
   border-radius: 14px;
   padding: 12px 14px;
-  background: #161616;
+  background: var(--hundido);
   color: var(--texto);
   font: inherit;
   display: flex;
@@ -427,8 +469,8 @@ h1 {
 }
 
 .opcion.activa {
-  border-color: var(--acento);
-  background: #2a2510;
+  border-color: var(--acento-texto);
+  background: var(--aviso-fondo);
 }
 
 .opcion-titulo {
@@ -451,13 +493,13 @@ h1 {
 .casilla input {
   width: 22px;
   height: 22px;
-  accent-color: var(--acento);
+  accent-color: var(--acento-texto);
   flex-shrink: 0;
 }
 
 .deslizador {
   width: 100%;
-  accent-color: var(--acento);
+  accent-color: var(--acento-texto);
 }
 
 .pasos-cabecera {
@@ -475,7 +517,7 @@ h1 {
 .pasos-barra span {
   height: 4px;
   border-radius: 2px;
-  background: #333;
+  background: var(--superficie-2);
 }
 
 .pasos-barra span.hecho {
@@ -485,11 +527,11 @@ h1 {
 .boton-fijo {
   position: sticky;
   bottom: calc(12px + env(safe-area-inset-bottom));
-  box-shadow: 0 -8px 24px rgba(18, 18, 18, 0.9);
+  box-shadow: 0 -8px 24px var(--velo);
 }
 
 .boton-secundario {
-  background: #2e2e2e;
+  background: var(--superficie);
   color: var(--texto);
 }
 
@@ -521,7 +563,7 @@ h1 {
   z-index: 20;
   margin: -24px -16px 0;
   padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
-  background: rgba(18, 18, 18, 0.94);
+  background: var(--velo);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--borde);
@@ -587,7 +629,7 @@ h1 {
 }
 
 .tira-dia.activa {
-  background: #2a2a2a;
+  background: var(--superficie);
 }
 
 .tira-letra {
@@ -600,7 +642,7 @@ h1 {
 }
 
 .tira-dia.es-hoy .tira-num {
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .punto {
@@ -612,7 +654,7 @@ h1 {
 }
 
 .punto-vacio {
-  background: #3a3a3a;
+  background: var(--superficie-2);
 }
 
 .punto-registrado {
@@ -667,7 +709,7 @@ h1 {
   position: relative;
   height: 12px;
   border-radius: 6px;
-  background: #2a2a2a;
+  background: var(--superficie);
   margin: 12px 0 14px;
   overflow: hidden;
 }
@@ -675,7 +717,7 @@ h1 {
 .barra-kcal-relleno {
   height: 100%;
   border-radius: 6px;
-  background: #8a8a8a;
+  background: var(--suave-2);
 }
 
 .barra-kcal-relleno.estado-en_rango {
@@ -690,8 +732,8 @@ h1 {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 2px solid rgba(255, 255, 255, 0.5);
-  border-right: 2px solid rgba(255, 255, 255, 0.5);
+  border-left: 2px solid var(--linea);
+  border-right: 2px solid var(--linea);
   background: rgba(76, 175, 80, 0.12);
 }
 
@@ -711,7 +753,7 @@ h1 {
 .barra-macro-fondo {
   height: 6px;
   border-radius: 3px;
-  background: #2a2a2a;
+  background: var(--superficie);
   overflow: hidden;
 }
 
@@ -733,7 +775,7 @@ h1 {
 
 .comida-ajuste {
   font-size: 0.75rem;
-  color: var(--acento);
+  color: var(--acento-texto);
   margin-top: 2px;
 }
 
@@ -747,8 +789,8 @@ h1 {
   height: 40px;
   border-radius: 50%;
   border: 0;
-  background: #2e2e2e;
-  color: var(--acento);
+  background: var(--superficie);
+  color: var(--acento-texto);
   font-size: 1.4rem;
 }
 
@@ -811,11 +853,11 @@ h1 {
 }
 
 .cal-dia.activa {
-  background: #2a2a2a;
+  background: var(--superficie);
 }
 
 .cal-dia.es-hoy {
-  color: var(--acento);
+  color: var(--acento-texto);
   font-weight: 700;
 }
 
@@ -871,7 +913,7 @@ h1 {
   height: 52px;
   border: 0;
   border-radius: 12px;
-  background: #2e2e2e;
+  background: var(--superficie);
   color: var(--texto);
   font: inherit;
   font-weight: 600;
@@ -887,7 +929,7 @@ h1 {
 .chip {
   border: 1px solid var(--borde);
   border-radius: 999px;
-  background: #1a1a1a;
+  background: var(--hundido);
   color: var(--texto);
   font: inherit;
   font-size: 0.85rem;
@@ -924,7 +966,7 @@ h1 {
 }
 
 .detalles summary {
-  color: var(--acento);
+  color: var(--acento-texto);
   padding: 8px 0;
 }
 
@@ -965,8 +1007,8 @@ h1 {
 }
 
 .boton-peligro {
-  background: #3a1d1a;
-  color: #ff8a80;
+  background: var(--peligro-fondo);
+  color: var(--peligro);
 }
 
 /* ── Escáner y crear alimento (adelanto de la entrega 6) ── */
@@ -1033,7 +1075,7 @@ h1 {
 }
 
 .entrada-contenedor.seleccionada .entrada {
-  background: #2a2510;
+  background: var(--aviso-fondo);
 }
 
 .marca {
@@ -1051,7 +1093,7 @@ h1 {
 
 .marca.si {
   background: var(--acento);
-  border-color: var(--acento);
+  border-color: var(--acento-texto);
   color: #111;
 }
 
@@ -1070,7 +1112,7 @@ h1 {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  background: #2a2a2a;
+  background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: 16px;
   padding: 12px 14px;
@@ -1083,7 +1125,7 @@ h1 {
 }
 
 .enlace.peligro {
-  color: #ff8a80;
+  color: var(--peligro);
 }
 
 .atajos-fecha {
@@ -1094,13 +1136,38 @@ h1 {
 }
 
 .chip.activo {
-  border-color: var(--acento);
-  background: #2a2510;
+  border-color: var(--acento-texto);
+  background: var(--aviso-fondo);
 }
 
 /* ── Lo habitual (entrega 7) ── */
 .panel-habitual {
   margin-top: 12px;
+}
+
+.propuesta-habitual {
+  background: var(--aviso-fondo);
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.propuesta-habitual p {
+  margin: 0;
+}
+
+.botones-fila {
+  display: flex;
+  gap: 8px;
+}
+
+.botones-fila .boton {
+  flex: 1;
+  margin: 0;
 }
 
 .panel-habitual-editar {
@@ -1136,12 +1203,12 @@ h1 {
 
 .chip.anadir-rapido {
   flex-shrink: 0;
-  border-color: var(--acento);
+  border-color: var(--acento-texto);
 }
 
 .chip.peligro {
   flex-shrink: 0;
-  color: #ff8a80;
+  color: var(--peligro);
 }
 
 .favorito {
@@ -1268,7 +1335,7 @@ select.campo {
   position: absolute;
   top: -6px;
   transform: translate(-50%, -100%);
-  background: #2a2a2a;
+  background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: 10px;
   padding: 6px 10px;
@@ -1318,8 +1385,8 @@ select.campo {
 }
 
 .semana-marca.en-rango {
-  border-color: var(--acento);
-  color: var(--acento);
+  border-color: var(--acento-texto);
+  color: var(--acento-texto);
 }
 
 /* ── Gráfica de calorías y proteína por día ── */
@@ -1333,7 +1400,7 @@ select.campo {
 }
 
 .grafica-peso .banda-objetivo {
-  fill: #ffffff;
+  fill: var(--texto);
   opacity: 0.07;
 }
 
@@ -1373,7 +1440,7 @@ select.campo {
 .muestra-banda {
   width: 14px;
   height: 10px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--linea-suave);
 }
 
 .grafica-peso .barra-dia.en-curso {
@@ -1462,15 +1529,15 @@ select.campo {
   padding: 14px 6px;
   border: 1px solid var(--borde);
   border-radius: 14px;
-  background: #1a1a1a;
+  background: var(--hundido);
   color: var(--texto);
   font: inherit;
   font-weight: 500;
 }
 
 .actividad.activa {
-  border-color: var(--acento);
-  color: var(--acento);
+  border-color: var(--acento-texto);
+  color: var(--acento-texto);
 }
 
 .actividad-icono {
@@ -1478,12 +1545,12 @@ select.campo {
 }
 
 .efecto-entreno {
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .nota-entreno {
   margin: 6px 0 0;
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 
 .resumen-sesion {
@@ -1524,8 +1591,8 @@ select.campo {
 }
 
 .chip-acento {
-  border-color: var(--acento);
-  color: var(--acento);
+  border-color: var(--acento-texto);
+  color: var(--acento-texto);
 }
 
 .bloque-receta {
@@ -1605,13 +1672,13 @@ select.campo {
   position: relative;
   height: 10px;
   border-radius: 5px;
-  background: #2a2a2a;
+  background: var(--superficie);
 }
 .fila-barra-relleno {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 5px;
-  background: #8a8a8a;
+  background: var(--suave-2);
 }
 .fila-barra-relleno.estado-en_rango {
   background: var(--ok);
@@ -1624,7 +1691,7 @@ select.campo {
   top: -3px;
   bottom: -3px;
   width: 2px;
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--linea-fuerte);
 }
 .fila-barra-valor {
   text-align: right;
@@ -1652,7 +1719,7 @@ select.campo {
 .racha-numero {
   font-size: 2rem;
   line-height: 1.1;
-  color: var(--acento);
+  color: var(--acento-texto);
 }
 .calendario-rachas-cabecera,
 .calendario-rachas-semana {
@@ -1668,10 +1735,10 @@ select.campo {
 .celda-racha {
   height: 16px;
   border-radius: 4px;
-  background: #242424;
+  background: var(--superficie);
 }
 .celda-racha.registrado {
-  background: #5a5a5a;
+  background: var(--suave);
 }
 .celda-racha.objetivo {
   background: var(--ok);

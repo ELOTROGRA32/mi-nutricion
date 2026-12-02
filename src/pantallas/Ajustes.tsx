@@ -1,4 +1,4 @@
-/** Ajustes (entrega 10, CONF-02/03): comidas, copia de seguridad y borrar datos. */
+/** Ajustes (CONF-02/03): preferencias, comidas, copia de seguridad, CSV y borrar datos. */
 import { useEffect, useRef, useState } from 'react'
 import { formatoNumero } from '../core/nutricion'
 import type { ComidaReparto } from '../core/objetivos'
@@ -8,14 +8,20 @@ import { comidaTieneEntradas, guardarReparto, leerReparto } from '../db/perfil'
 import { compartirArchivo } from '../dispositivo/compartir'
 import { useAvisos } from '../ui/componentes'
 import { TarjetaEquivalencias } from './Equivalencias'
-import { aNumero } from '../ui/formulario'
+import { aNumero, Casilla, Segmentado } from '../ui/formulario'
+import { aISO } from '../core/fechas'
+import { generarCsv, type TipoCsv } from '../db/exportarCsv'
+import { guardarPreferencias, leerPreferencias, type Tema } from '../db/preferencias'
+import { guardarDiaRevision, leerDiaRevision } from '../db/revision'
 
 export default function Ajustes({ alCambiarDatos }: { alCambiarDatos: () => void }) {
   return (
     <>
+      <Preferencias />
       <EditorComidas />
       <TarjetaEquivalencias />
       <CopiaSeguridad alImportado={alCambiarDatos} />
+      <ExportarCsv />
       <BorrarDatos alBorrado={alCambiarDatos} />
     </>
   )
@@ -238,6 +244,75 @@ function BorrarDatos({ alBorrado }: { alBorrado: () => void }) {
           </button>
         </>
       )}
+    </section>
+  )
+}
+
+// ── Preferencias (CONF-02) ──
+const TEMAS: { id: Tema; texto: string }[] = [
+  { id: 'oscuro', texto: 'Oscuro' },
+  { id: 'claro', texto: 'Claro' },
+  { id: 'auto', texto: 'Automático' },
+]
+const DIAS_REVISION = ['D', 'L', 'M', 'X', 'J', 'V', 'S']
+const NOMBRE_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+function Preferencias() {
+  const prefs = useConsulta(() => leerPreferencias(), [])
+  const dia = useConsulta(() => leerDiaRevision(), [])
+  if (!prefs || dia === undefined) return null
+  return (
+    <section className="tarjeta" aria-label="Preferencias">
+      <h2>Preferencias</h2>
+      <p className="sub">Tema</p>
+      <Segmentado opciones={TEMAS} valor={prefs.tema} alCambiar={(t) => guardarPreferencias({ tema: t })} />
+      {prefs.tema === 'auto' && <p className="pie">Sigue el modo claro u oscuro del iPhone.</p>}
+      <p className="sub">En el resumen de Hoy, además de proteínas, carbohidratos y grasas:</p>
+      <Casilla marcada={prefs.verFibra} alCambiar={(v) => guardarPreferencias({ verFibra: v })}>
+        Barra de fibra
+      </Casilla>
+      <Casilla marcada={prefs.verNetos} alCambiar={(v) => guardarPreferencias({ verNetos: v })}>
+        Carbohidratos netos (sin la fibra, solo informativo)
+      </Casilla>
+      <p className="sub">Día de la revisión semanal</p>
+      <Segmentado opciones={DIAS_REVISION.map((t, i) => ({ id: String(i), texto: t }))} valor={String(dia)} alCambiar={(v) => guardarDiaRevision(Number(v))} />
+      <p className="pie">El aviso sale en Hoy cada {NOMBRE_DIA[dia]}. El porcentaje que se cuenta de tus entrenos está en «Mi objetivo».</p>
+    </section>
+  )
+}
+
+// ── Exportar a CSV (CONF-03) ──
+const CSVS: { id: TipoCsv; texto: string }[] = [
+  { id: 'diario', texto: 'Diario' },
+  { id: 'peso', texto: 'Peso' },
+  { id: 'entrenos', texto: 'Entrenos' },
+]
+
+function ExportarCsv() {
+  const { avisar } = useAvisos()
+  return (
+    <section className="tarjeta">
+      <h2>Exportar a CSV</h2>
+      <p className="sub">Una tabla para abrir en Numbers o Excel. No es una copia de seguridad: para eso usa la copia de arriba.</p>
+      <div className="botones-fila">
+        {CSVS.map((c) => (
+          <button
+            key={c.id}
+            className="boton boton-secundario"
+            onClick={async () => {
+              const { texto, filas } = await generarCsv(c.id)
+              if (filas === 0) {
+                avisar(`No hay datos de ${c.texto.toLowerCase()} que exportar`)
+                return
+              }
+              const r = await compartirArchivo(texto, `${c.id}-${aISO(new Date())}.csv`, 'text/csv')
+              if (r !== 'cancelado') avisar(`${c.texto}: ${filas} filas exportadas`)
+            }}
+          >
+            {c.texto}
+          </button>
+        ))}
+      </div>
     </section>
   )
 }

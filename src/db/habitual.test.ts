@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ahoraISO, NutricionDB, type Alimento } from './db'
-import { anadirEntrada, entradasDelDia } from './diario'
+import { sumarDias } from '../core/fechas'
+import { anadirEntrada, anadirManual, entradasDelDia } from './diario'
 import {
   alternarFavorito,
   anadirHabitual,
@@ -13,6 +14,12 @@ import {
   listarFavoritos,
   listarHabituales,
   recientes,
+  aceptarPropuesta,
+  deshacerRechazo,
+  nombrePropuesta,
+  propuestaHabitual,
+  rechazarPropuesta,
+  sugeridos,
 } from './habitual'
 
 const bases: NutricionDB[] = []
@@ -100,5 +107,49 @@ describe('Comidas habituales', () => {
   })
   it('no se puede guardar una comida vacía', async () => {
     await expect(guardarComidaHabitual('x', '2026-11-30', 'cena', nuevaDB())).rejects.toThrow()
+  })
+})
+
+describe('Sugerencias y propuesta de comida habitual (entrega 10)', () => {
+  it('sugeridos: lo habitual de esa comida y día de la semana, sin lo ya apuntado', async () => {
+    const d = await conAlimentos()
+    // 2026-11-30 es lunes: avena los 3 lunes anteriores; plátano martes y miércoles.
+    for (const f of ['2026-11-09', '2026-11-16', '2026-11-23']) await usar(d, avena, 'desayuno', 60, f)
+    for (const f of ['2026-11-24', '2026-11-25']) await usar(d, platano, 'desayuno', 120, f)
+    const s = await sugeridos({ fecha: '2026-11-30', comidaId: 'desayuno' }, 6, d)
+    expect(s.map((x) => x.alimento.id)).toEqual(['avena', 'platano'])
+    expect(s[0].cantidad).toBe(60)
+    await usar(d, avena, 'desayuno', 60, '2026-11-30')
+    expect((await sugeridos({ fecha: '2026-11-30', comidaId: 'desayuno' }, 6, d)).map((x) => x.alimento.id)).toEqual(['platano'])
+  })
+
+  it('propuesta tras 3 desayunos iguales; guardarla solo con esos alimentos; rechazarla la oculta 30 días', async () => {
+    const d = await conAlimentos()
+    const hoy = '2026-11-30'
+    for (const f of ['2026-11-20', '2026-11-25']) {
+      await usar(d, avena, 'desayuno', 60, f)
+      await usar(d, platano, 'desayuno', 120, f)
+    }
+    expect(await propuestaHabitual('desayuno', hoy, d)).toBeUndefined()
+    await usar(d, avena, 'desayuno', 70, '2026-11-29')
+    await usar(d, platano, 'desayuno', 120, '2026-11-29')
+    await anadirManual({ nombre: 'Café', kcal: 20 }, { fecha: '2026-11-29', comidaId: 'desayuno' }, d)
+    const p = (await propuestaHabitual('desayuno', hoy, d))!
+    expect(p.veces).toBe(3)
+    expect(nombrePropuesta(p)).toBe('avena + platano')
+    expect(await propuestaHabitual('cena', hoy, d)).toBeUndefined()
+
+    await rechazarPropuesta(p, hoy, d)
+    expect(await propuestaHabitual('desayuno', hoy, d)).toBeUndefined()
+    expect(await propuestaHabitual('desayuno', sumarDias(hoy, 29), d)).toBeUndefined()
+    await deshacerRechazo(p, d)
+
+    const c = await aceptarPropuesta(p, 'Avena con plátano', d)
+    expect(c.items.map((i) => [i.nombre, i.gramos])).toEqual([
+      ['avena', 70],
+      ['platano', 120],
+    ])
+    // Ya guardada: no se vuelve a proponer.
+    expect(await propuestaHabitual('desayuno', hoy, d)).toBeUndefined()
   })
 })

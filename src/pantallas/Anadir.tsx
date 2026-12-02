@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { macrosEntrada } from '../core/dia'
 import { etiquetaFecha } from '../core/fechas'
-import { carbohidratosTotales, formatoNumero, redondearGramos } from '../core/nutricion'
+import { carbohidratosNetos, carbohidratosTotales, formatoNumero, redondearGramos } from '../core/nutricion'
 import type { ComidaReparto } from '../core/objetivos'
 import { esLiquido, referenciasPara } from '../core/referencias'
 import { buscarAlimentos, cargarBaseAlimentos } from '../db/alimentos'
@@ -205,6 +205,7 @@ export default function Anadir({
         <PanelHabitual
           destino={{ fecha, comidaId }}
           nombreComida={reparto.find((c) => c.id === comidaId)?.nombre ?? comidaId}
+          hoy={hoy}
           alAbrir={setFicha}
           alAnadido={() => setAnadidos((n) => n + 1)}
         />
@@ -409,6 +410,7 @@ function FichaAlimento({
         <details className="detalles">
           <summary>Más nutrientes (por la cantidad elegida)</summary>
           <FilaN nombre="Fibra" v={n.fibra} u="g" />
+          <FilaN nombre="Carbohidratos netos (sin fibra)" v={carbohidratosNetos(n)} u="g" />
           <FilaN nombre="Azúcares" v={n.azucares} u="g" />
           <FilaN nombre="Grasas saturadas" v={n.saturadas} u="g" />
           <FilaN nombre="Sal" v={n.sal} u="g" />

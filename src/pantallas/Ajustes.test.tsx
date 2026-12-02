@@ -12,6 +12,9 @@ import { anadirEntrada, entradasDelDia } from '../db/diario'
 import { guardarPerfil, guardarReparto, leerPerfil, leerReparto } from '../db/perfil'
 import { ProveedorAvisos } from '../ui/componentes'
 import Ajustes from './Ajustes'
+import Hoy from './Hoy'
+import { guardarPreferencias, leerPreferencias } from '../db/preferencias'
+import { guardarDiaRevision, leerDiaRevision } from '../db/revision'
 
 configure({ asyncUtilTimeout: 5000 })
 const perfil: Perfil = { sexo: 'H', fechaNacimiento: '1996-06-15', alturaCm: 180, pesoKg: 80, modoEntreno: 'fijo', nivelActividad: 'ligero', tipo: 'perder', ritmoPctSemana: 0.5, preset: 'equilibrado', seguridad: { embarazo: false, lactancia: false, tca: false } }
@@ -113,3 +116,37 @@ describe('Ajustes (entrega 10)', () => {
   })
 })
 
+
+describe('Preferencias y CSV (entrega 10)', () => {
+  it('tema claro al momento, nutrientes visibles en Hoy y día de la revisión', async () => {
+    const u = userEvent.setup()
+    pintar()
+    await u.click(await screen.findByRole('radio', { name: 'Claro' }))
+    await waitFor(() => expect(document.documentElement.dataset.tema).toBe('claro'))
+    await u.click(screen.getByRole('checkbox', { name: 'Barra de fibra' }))
+    await u.click(screen.getByRole('checkbox', { name: /Carbohidratos netos/ }))
+    await u.click(screen.getByRole('radio', { name: 'L' }))
+    await screen.findByText(/El aviso sale en Hoy cada lunes/)
+    expect(await leerPreferencias()).toEqual({ tema: 'claro', verFibra: true, verNetos: true })
+    expect(await leerDiaRevision()).toBe(1)
+    cleanup()
+
+    render(
+      <ProveedorAvisos>
+        <Hoy perfil={perfil} alAbrirPerfil={() => {}} alAnadir={() => {}} />
+      </ProveedorAvisos>,
+    )
+    expect(await screen.findByText('Fibra')).toBeInTheDocument()
+    expect(screen.getByText(/Carbohidratos netos \(sin la fibra\)/)).toBeInTheDocument()
+    await guardarPreferencias({ tema: 'oscuro', verFibra: false, verNetos: false })
+    await guardarDiaRevision(0)
+    expect(document.documentElement.dataset.tema).toBe('oscuro')
+  })
+
+  it('CSV sin datos avisa en vez de exportar un archivo vacío', async () => {
+    const u = userEvent.setup()
+    pintar()
+    await u.click(await screen.findByRole('button', { name: 'Peso' }))
+    expect(await screen.findByText('No hay datos de peso que exportar')).toBeInTheDocument()
+  })
+})

@@ -1,11 +1,19 @@
 /** Panel «lo habitual» de Añadir (entrega 7, P-12): comidas habituales, favoritos y recientes. */
 import { useState } from 'react'
+import { deISO } from '../core/fechas'
 import { macrosEntrada } from '../core/dia'
 import { formatoNumero, redondearGramos } from '../core/nutricion'
 import type { Alimento } from '../db/db'
 import { eliminarEntrada, eliminarEntradas, useConsulta, type Destino } from '../db/diario'
 import {
+  aceptarPropuesta,
   anadirHabitual,
+  deshacerRechazo,
+  nombrePropuesta,
+  propuestaHabitual,
+  rechazarPropuesta,
+  sugeridos,
+  type PropuestaHabitual,
   anadirSugerencia,
   eliminarHabitual,
   kcalHabitual,
@@ -20,16 +28,20 @@ import {
 import { calcularCantidad } from '../db/diario'
 import { useAvisos } from '../ui/componentes'
 
+const DIA_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
 const textoCantidad = (s: Sugerencia) => `${formatoNumero(redondearGramos(s.cantidad), s.cantidad < 10 ? 1 : 0)} ${s.unidad}`
 
 export default function PanelHabitual({
   destino,
   nombreComida,
+  hoy,
   alAbrir,
   alAnadido,
 }: {
   destino: Destino
   nombreComida: string
+  hoy: string
   alAbrir: (a: Alimento) => void
   alAnadido: () => void
 }) {
@@ -38,12 +50,16 @@ export default function PanelHabitual({
   const habituales = useConsulta(() => listarHabituales(), [])
   const favoritos = useConsulta(() => listarFavoritos(), [])
   const ultimos = useConsulta(() => recientes(destino.comidaId), [destino.comidaId])
-  if (!habituales || !favoritos || !ultimos) return null
+  const sugerencias = useConsulta(() => sugeridos(destino), [destino.comidaId, destino.fecha])
+  const propuesta = useConsulta(() => propuestaHabitual(destino.comidaId, hoy), [destino.comidaId, hoy])
+  if (!habituales || !favoritos || !ultimos || !sugerencias) return null
 
   const idsFav = new Set(favoritos.map((f) => f.alimento.id))
-  const rec = ultimos.filter((r) => !idsFav.has(r.alimento.id))
+  const sug = sugerencias.filter((r) => !idsFav.has(r.alimento.id))
+  const idsSug = new Set(sug.map((r) => r.alimento.id))
+  const rec = ultimos.filter((r) => !idsFav.has(r.alimento.id) && !idsSug.has(r.alimento.id))
   const habs = [...habituales].sort((a, b) => Number(b.comidaSugerida === destino.comidaId) - Number(a.comidaSugerida === destino.comidaId))
-  const vacio = habs.length === 0 && favoritos.length === 0 && rec.length === 0
+  const vacio = habs.length === 0 && favoritos.length === 0 && rec.length === 0 && sug.length === 0 && !propuesta
 
   if (vacio) {
     return (
@@ -53,14 +69,14 @@ export default function PanelHabitual({
     )
   }
 
-  const anadir = async (s: Sugerencia, origen: 'favorito' | 'reciente') => {
+  const anadir = async (s: Sugerencia, origen: 'favorito' | 'reciente' | 'sugerido') => {
     const e = await anadirSugerencia(s, destino, origen)
     const m = macrosEntrada(calcularCantidad(s.alimento, s.cantidad, s.unidad).nutrientes)
     avisar(`Añadido a ${nombreComida} · ${s.alimento.nombre} · ${formatoNumero(m.kcal)} kcal`, () => eliminarEntrada(e.id))
     alAnadido()
   }
 
-  const fila = (s: Sugerencia, origen: 'favorito' | 'reciente') => (
+  const fila = (s: Sugerencia, origen: 'favorito' | 'reciente' | 'sugerido') => (
     <div key={`${origen}-${s.alimento.id}`} className="fila-habitual">
       <button className="fila-habitual-nombre" onClick={() => alAbrir(s.alimento)}>
         {s.alimento.nombre}
@@ -87,12 +103,19 @@ export default function PanelHabitual({
 
   return (
     <div className="panel-habitual">
+      {propuesta && <TarjetaPropuesta key={propuesta.clave} p={propuesta} nombreComida={nombreComida} hoy={hoy} />}
       {(habs.length > 0 || favoritos.length > 0) && (
         <div className="panel-habitual-editar">
           <button className="enlace" onClick={() => setEditar((v) => !v)}>
             {editar ? 'Hecho' : 'Editar'}
           </button>
         </div>
+      )}
+      {sug.length > 0 && (
+        <section>
+          <h3 className="seccion-titulo">Sueles tomar los {DIA_SEMANA[deISO(destino.fecha).getDay()]}</h3>
+          {sug.map((r) => fila(r, 'sugerido'))}
+        </section>
       )}
       {habs.length > 0 && (
         <section>
@@ -146,5 +169,39 @@ export default function PanelHabitual({
         </section>
       )}
     </div>
+  )
+}
+
+/** Propuesta de guardar como habitual una comida que se repite (REC-04, RN-45). */
+function TarjetaPropuesta({ p, nombreComida, hoy }: { p: PropuestaHabitual; nombreComida: string; hoy: string }) {
+  const { avisar } = useAvisos()
+  const [nombre, setNombre] = useState(() => nombrePropuesta(p))
+  return (
+    <section className="propuesta-habitual" aria-label="Propuesta de comida habitual">
+      <p>
+        Has tomado <strong>{p.nombres.join(', ')}</strong> juntos en {nombreComida.toLowerCase()} {p.veces} veces en el último mes. ¿Lo guardas como comida habitual para añadirlo con un toque?
+      </p>
+      <input className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} aria-label="Nombre de la comida habitual" />
+      <div className="botones-fila">
+        <button
+          className="boton"
+          onClick={async () => {
+            const c = await aceptarPropuesta(p, nombre)
+            avisar(`Guardada: ${c.nombre}`, () => eliminarHabitual(c.id))
+          }}
+        >
+          Guardar
+        </button>
+        <button
+          className="boton boton-secundario"
+          onClick={async () => {
+            await rechazarPropuesta(p, hoy)
+            avisar('No te lo vuelvo a proponer en 30 días', () => deshacerRechazo(p))
+          }}
+        >
+          No, gracias
+        </button>
+      </div>
+    </section>
   )
 }

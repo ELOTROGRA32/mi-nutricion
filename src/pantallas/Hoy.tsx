@@ -16,6 +16,7 @@ import { TarjetaEntrenoHoy } from './Entreno'
 import { AvisoRevision } from './Revision'
 import { IndicadorRacha } from './Estadisticas'
 import { useAjusteEntreno, type AjusteDia } from './ajusteEntreno'
+import { leerPreferencias } from '../db/preferencias'
 
 function useAhora() {
   const [ahora, setAhora] = useState(() => new Date())
@@ -47,6 +48,7 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir, alAbrirRevision }
   const reparto = useConsulta(() => leerReparto(), [])
   const reasignacion = useConsulta(() => leerReasignacion(), [])
   const entradas = useConsulta(() => entradasDelDia(fecha), [fecha])
+  const prefs = useConsulta(() => leerPreferencias(), [])
   useEffect(() => setSeleccion(null), [fecha])
   const semana = semanaDe(fecha)
   const puntos = useConsulta(() => kcalPorDia(semana[0], semana[6]), [semana[0]])
@@ -140,7 +142,13 @@ export default function Hoy({ perfil, alAbrirPerfil, alAnadir, alAbrirRevision }
               <BarraMacro nombre="Proteínas" c={resumen.consumido.proteina} o={resumen.objetivo.proteina} />
               <BarraMacro nombre="Carbohidratos" c={resumen.consumido.carbohidratos} o={resumen.objetivo.carbohidratos} />
               <BarraMacro nombre="Grasas" c={resumen.consumido.grasa} o={resumen.objetivo.grasa} />
+              {prefs?.verFibra && <BarraMacro nombre="Fibra" c={resumen.consumido.fibra} o={objetivo?.fibra ?? 0} />}
             </div>
+            {prefs?.verNetos && (
+              <p className="pie">
+                Carbohidratos netos (sin la fibra): {formatoNumero(Math.max(0, resumen.consumido.carbohidratos - resumen.consumido.fibra))} g · tu objetivo sigue en totales
+              </p>
+            )}
           </section>
 
           {resumen.comidas.map((c) => (
