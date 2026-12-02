@@ -237,7 +237,7 @@ export async function restaurarEntradas(ids: string[], base: NutricionDB = db): 
 
 /** Ids de las entradas (comidas, no planificadas) de un día o de una comida de ese día. */
 export async function idsDe(fecha: string, comidaId?: string, base: NutricionDB = db): Promise<string[]> {
-  return (await entradasDelDia(fecha, base)).filter((e) => e.estado === 'comida' && (!comidaId || e.comidaId === comidaId)).map((e) => e.id)
+  return (await entradasDelDia(fecha, base)).filter((e) => e.estado === 'comida' && (!comidaId || e.comidaId === comidaId)).sort((a, b) => a.orden - b.orden).map((e) => e.id)
 }
 
 /** «Repetir de ayer»: copia la misma comida del día anterior. Devuelve las ids nuevas (vacío si ayer no había nada). */

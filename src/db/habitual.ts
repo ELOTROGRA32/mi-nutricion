@@ -84,9 +84,9 @@ export function anadirSugerencia(s: Sugerencia, destino: Destino, origen: 'favor
 
 // ── Comidas habituales ──
 export async function guardarComidaHabitual(nombre: string, fecha: string, comidaId: string, base: NutricionDB = db, soloAlimentos?: string[]): Promise<ComidaHabitual> {
-  const entradas = (await entradasDelDia(fecha, base)).filter(
-    (e) => e.comidaId === comidaId && e.estado === 'comida' && (!soloAlimentos || (!!e.alimentoId && soloAlimentos.includes(e.alimentoId))),
-  )
+  const entradas = (await entradasDelDia(fecha, base))
+    .filter((e) => e.comidaId === comidaId && e.estado === 'comida' && (!soloAlimentos || (!!e.alimentoId && soloAlimentos.includes(e.alimentoId))))
+    .sort((a, b) => a.orden - b.orden)
   if (entradas.length === 0) throw new Error('La comida está vacía')
   const t = ahoraISO()
   const c: ComidaHabitual = {
