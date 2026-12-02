@@ -62,7 +62,7 @@ describe('Pantalla Importar', () => {
     await waitFor(async () => expect(await objetivoVigente()).toMatchObject({ kcal: 2300, origen: 'importado' }))
   })
 
-  it('plan: avisa de que llega en la fase 3', async () => {
+  it('plan vacío: error claro', async () => {
     const u = userEvent.setup()
     render(
       <ProveedorAvisos>
@@ -71,6 +71,40 @@ describe('Pantalla Importar', () => {
     )
     pegar('---\ntipo: plan\n---\n# Lunes\n')
     await u.click(screen.getByRole('button', { name: 'Leer' }))
-    expect(screen.getByText(/fase 3/)).toBeInTheDocument()
+    expect(screen.getByText(/ninguna comida con alimentos/)).toBeInTheDocument()
+  })
+
+  it('plan del chat: elegir el inicio y la comida que no encaja, importar y deshacer', async () => {
+    const u = userEvent.setup()
+    let cerrado = false
+    render(
+      <ProveedorAvisos>
+        <Importar alCerrar={() => (cerrado = true)} />
+      </ProveedorAvisos>,
+    )
+    pegar(
+      '---\ntipo: plan\nnombre: Prueba\n---\n# Día 1 · 1500 kcal\n## Desayuno · 300 kcal · P 12 g · C 45 g · G 7 g\n- Copos de avena: 60 g\n- Leche semidesnatada: 200 ml\n## Post-entreno\n- Plátano: 120 g\n# Día 2\n## Cena\n- Merluza: 200 g\n',
+    )
+    await u.click(screen.getByRole('button', { name: 'Leer' }))
+    const dia1 = await screen.findByRole('region', { name: 'Día: Día 1' }, { timeout: 30000 })
+    expect(screen.getByRole('heading', { name: 'Plan: Prueba' })).toBeInTheDocument()
+    expect(within(dia1).getByText(/no es ninguna de tus comidas/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Completa lo marcado para importar' })).toBeDisabled()
+
+    fireEvent.change(screen.getByLabelText('Día de inicio del plan'), { target: { value: '2027-01-04' } })
+    await u.selectOptions(within(dia1).getByLabelText('Comida de destino para Post-entreno del Día 1'), 'merienda')
+    await u.click(screen.getByRole('button', { name: 'Importar plan (2 días)' }))
+    await waitFor(() => expect(cerrado).toBe(true))
+    const es = await db.entradas.where('fecha').between('2027-01-04', '2027-01-05', true, true).toArray()
+    expect(es.map((e) => [e.fecha, e.comidaId, e.estado]).sort()).toEqual([
+      ['2027-01-04', 'desayuno', 'planificada'],
+      ['2027-01-04', 'desayuno', 'planificada'],
+      ['2027-01-04', 'merienda', 'planificada'],
+      ['2027-01-05', 'cena', 'planificada'],
+    ])
+    // Deshacer desde el aviso.
+    await u.click(screen.getByRole('button', { name: 'Deshacer' }))
+    await waitFor(async () => expect((await db.entradas.where('fecha').between('2027-01-04', '2027-01-05', true, true).toArray()).every((e) => e.borradoEn)).toBe(true))
+    await db.entradas.clear()
   })
 })

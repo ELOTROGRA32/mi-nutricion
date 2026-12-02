@@ -1,5 +1,5 @@
 /**
- * Lector de archivos .md (IMP-02 recetas, IMP-03 objetivos y alimentos) y exportación de recetas (IMP-04).
+ * Lector de archivos .md (IMP-01 planes, IMP-02 recetas, IMP-03 objetivos y alimentos) y exportación de recetas (IMP-04).
  * Formato en 02_ESPECIFICACION/09_importacion_md.md. Tolera los errores típicos de los chats:
  * negritas, emojis, «aprox.», «gr/grs/gramos», tablas Markdown en vez de listas y falta de cabecera.
  * Las líneas que no entiende no se pierden: se devuelven en `noEntendidas`.
@@ -10,6 +10,7 @@ import { interpretarElemento, type ElementoTexto } from './interprete'
 import { escalar, formatoNumero, type Nutrientes } from './nutricion'
 import { macrosEntrada } from './dia'
 import { pesoBase, pesoRacion, por100g, totales, type DatosReceta, type Ingrediente } from './recetas'
+import { deISO, sumarDias } from './fechas'
 
 export type TipoMd = 'receta' | 'objetivos' | 'alimentos' | 'plan' | 'lista'
 
@@ -49,7 +50,29 @@ export interface ObjetivosMd {
   reparto: { nombre: string; porcentaje: number }[]
 }
 
+export interface ComidaPlanMd {
+  nombre: string
+  valores?: ValoresMd
+  alimentos: LineaAlimentoMd[]
+}
+
+export interface DiaPlanMd {
+  titulo: string
+  /** Fecha escrita en el título (# 2026-12-01). */
+  fecha?: string
+  /** 1 = lunes … 7 = domingo, si el título es un día de la semana. */
+  diaSemana?: number
+  valores?: ValoresMd
+  comidas: ComidaPlanMd[]
+}
+
+export interface PlanMd {
+  inicio?: string
+  dias: DiaPlanMd[]
+}
+
 export type DocumentoMd =
+  | { tipo: 'plan'; plan: PlanMd }
   | { tipo: 'receta'; recetas: RecetaMd[] }
   | { tipo: 'objetivos'; objetivos: ObjetivosMd }
   | { tipo: 'alimentos'; alimentos: DatosEtiqueta[] }
@@ -299,6 +322,134 @@ function leerRecetas(meta: Record<string, string>, lineas: string[], noEntendida
   return recetas.filter((r) => r.ingredientes.length > 0 || r.pasos)
 }
 
+// ── Planes (IMP-01) ────────────────────────────────────────────────────────
+
+const DIAS_SEMANA = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+
+/** «2026-12-01», «01/12/2026» o «1-12-26» → AAAA-MM-DD. */
+export function leerFecha(s: string): string | undefined {
+  let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`
+  m = s.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/)
+  if (m) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
+  return undefined
+}
+
+/** Título de un día: «Lunes», «Día 3», «2026-12-01»… (undefined si no lo parece). */
+function tituloDia(t: string): Omit<DiaPlanMd, 'comidas' | 'valores'> | undefined {
+  const n = normalizar(t)
+  const fecha = leerFecha(t)
+  const i = DIAS_SEMANA.findIndex((d) => n === d || n.startsWith(d + ' '))
+  if (i >= 0) return { titulo: t, diaSemana: i + 1, ...(fecha ? { fecha } : {}) }
+  if (fecha || /^(dia|day|jornada)\s*\d+/.test(n)) return { titulo: t, ...(fecha ? { fecha } : {}) }
+  return undefined
+}
+
+const ES_TOTAL = /^(total|totales|subtotal|resumen|suma)\b/
+
+function leerPlan(meta: Record<string, string>, lineas: string[], noEntendidas: string[]): PlanMd {
+  const dias: DiaPlanMd[] = []
+  let dia: DiaPlanMd | undefined
+  let comida: ComidaPlanMd | undefined
+  const nuevoDia = (d: Omit<DiaPlanMd, 'comidas'>) => {
+    dia = { ...d, comidas: [] }
+    dias.push(dia)
+    comida = undefined
+  }
+  for (const bruta of lineas) {
+    const crudo = bruta.trim()
+    if (!crudo) continue
+    const h = crudo.match(/^(#{1,6})\s+(.+)$/)
+    if (h) {
+      const limpio = limpiarLinea(h[2])
+      const partido = partirValores(limpio)
+      let { base } = partido
+      let valores = partido.valores
+      // «Desayuno (450 kcal, P 17 g…)» o «Desayuno – 450 kcal»: sin el separador « · ».
+      if (!valores && /\d\s*kcal/i.test(base)) {
+        valores = leerValores(base)
+        base = base.split(/\s*\(|\s*:\s|\s+[-–—]\s+/)[0]
+      }
+      const titulo = base.replace(/[:\s]+$/, '')
+      // Un título con aspecto de día («# Lunes», «## Día 2», «# 2026-12-01») abre un día, sea del nivel que sea.
+      const d = tituloDia(titulo)
+      if (d) {
+        nuevoDia({ ...d, ...(valores ? { valores } : {}) })
+        continue
+      }
+      if (ES_TOTAL.test(normalizar(titulo))) {
+        if (valores && dia && !dia.valores) dia.valores = valores
+        comida = undefined
+        continue
+      }
+      if (!dia) nuevoDia({ titulo: 'Día 1' })
+      comida = { nombre: titulo, ...(valores ? { valores } : {}), alimentos: [] }
+      dia!.comidas.push(comida)
+      continue
+    }
+    const tabla = filaTabla(crudo)
+    if (tabla === null) continue
+    const limpia = limpiarLinea(tabla ?? crudo)
+    if (!limpia) continue
+    const { texto, vineta } = sinVineta(limpia)
+    // «Total: 450 kcal · P 17 g…» → valores de la comida (o del día).
+    if (ES_TOTAL.test(normalizar(texto))) {
+      const v = leerValores(texto)
+      if (v) {
+        const delDia = /\b(dia|diario)\b/.test(normalizar(texto))
+        if (comida && !delDia && !comida.valores) comida.valores = v
+        else if (dia && !dia.valores) dia.valores = v
+        continue
+      }
+    }
+    if (!comida) {
+      if (vineta) noEntendidas.push(crudo)
+      continue
+    }
+    const l = leerLineaAlimento(texto)
+    if (l) comida.alimentos.push(l)
+    else if (vineta || tabla !== undefined) noEntendidas.push(crudo)
+  }
+  const inicio = leerFecha(meta.inicio ?? meta.fecha ?? '')
+  return { ...(inicio ? { inicio } : {}), dias: dias.filter((d) => d.comidas.some((c) => c.alimentos.length > 0)).map((d) => ({ ...d, comidas: d.comidas.filter((c) => c.alimentos.length > 0) })) }
+}
+
+/** ¿Hace falta preguntar desde qué día? (algún día sin fecha y el archivo sin «inicio»). */
+export const planSinFecha = (p: { inicio?: string; dias: { fecha?: string }[] }) => !p.inicio && p.dias.some((d) => !d.fecha)
+
+/** Día de la semana (1 = lunes … 7 = domingo) de una fecha. */
+const diaSemanaDe = (iso: string) => ((deISO(iso).getDay() + 6) % 7) + 1
+
+/**
+ * Día de inicio propuesto cuando el archivo no trae fecha: si el primer día es un día de la semana,
+ * el próximo con ese nombre (hoy incluido); si no, mañana.
+ */
+export function inicioPropuesto(p: { inicio?: string; dias: { diaSemana?: number }[] }, hoy: string): string {
+  if (p.inicio) return p.inicio
+  const ds = p.dias[0]?.diaSemana
+  if (!ds) return sumarDias(hoy, 1)
+  return sumarDias(hoy, (ds - diaSemanaDe(hoy) + 7) % 7)
+}
+
+/**
+ * Fecha de cada día: la escrita en su título; si no, a partir del inicio. Los días de la semana
+ * caen en su día («Lunes, Miércoles» → no se pegan); el resto, uno tras otro.
+ */
+export function fechasPlan(dias: Pick<DiaPlanMd, 'fecha' | 'diaSemana'>[], inicio: string): string[] {
+  const r: string[] = []
+  let anterior: string | undefined
+  for (const d of dias) {
+    let f: string
+    if (d.fecha) f = d.fecha
+    else if (!anterior) f = d.diaSemana ? sumarDias(inicio, (d.diaSemana - diaSemanaDe(inicio) + 7) % 7) : inicio
+    else if (d.diaSemana) f = sumarDias(anterior, ((d.diaSemana - diaSemanaDe(anterior) + 6) % 7) + 1)
+    else f = sumarDias(anterior, 1)
+    r.push(f)
+    anterior = f
+  }
+  return r
+}
+
 // ── Objetivos ──────────────────────────────────────────────────────────────
 
 function leerObjetivos(lineas: string[], noEntendidas: string[]): ObjetivosMd {
@@ -428,8 +579,13 @@ export function leerMd(texto: string): LecturaMd {
   if (!lineas.some((l) => l.trim()) && !Object.keys(meta).length) return { noEntendidas, error: 'El texto está vacío.' }
   const tipo = (meta.tipo ? TIPOS[normalizar(meta.tipo)] : undefined) ?? adivinarTipo(lineas)
   const nombre = meta.nombre
-  if (!tipo) return { noEntendidas, nombre, error: 'No sé qué tipo de archivo es. Añade una cabecera con «tipo: receta», «tipo: objetivos» o «tipo: alimentos».' }
-  if (tipo === 'plan' || tipo === 'lista') return { noEntendidas, nombre, error: `Importar ${tipo === 'plan' ? 'planes de menú' : 'listas de la compra'} llega en la fase 3. Por ahora: recetas, objetivos y alimentos.` }
+  if (!tipo) return { noEntendidas, nombre, error: 'No sé qué tipo de archivo es. Añade una cabecera con «tipo: plan», «tipo: receta», «tipo: objetivos» o «tipo: alimentos».' }
+  if (tipo === 'lista') return { noEntendidas, nombre, error: 'Importar listas de la compra llega en una próxima versión. Por ahora: planes, recetas, objetivos y alimentos.' }
+  if (tipo === 'plan') {
+    const plan = leerPlan(meta, lineas, noEntendidas)
+    if (!plan.dias.length) return { noEntendidas, nombre, error: 'No he encontrado ninguna comida con alimentos («## Desayuno» seguido de «- Alimento: 60 g»).' }
+    return { doc: { tipo, plan }, nombre, noEntendidas }
+  }
   if (tipo === 'receta') {
     const recetas = leerRecetas(meta, lineas, noEntendidas)
     if (!recetas.length) return { noEntendidas, nombre, error: 'No he encontrado ninguna receta con ingredientes.' }
@@ -505,6 +661,22 @@ export function instruccionesChat(p: { objetivo?: { kcal: number; proteina: numb
     'Reglas: cantidades solo en g o ml (peso en crudo salvo que digas lo contrario), una línea por alimento «- Nombre: 120 g», nombres de alimentos genéricos y en español, sin tablas, sin negritas y sin texto antes ni después.',
     o ? `Mis datos: objetivo diario ${Math.round(o.kcal)} kcal · P ${Math.round(o.proteina)} g · C ${Math.round(o.carbohidratos)} g · G ${Math.round(o.grasa)} g.` : '',
     p.comidas.length ? `Mis comidas: ${p.comidas.map((c) => `${c.nombre} (${c.porcentaje} %)`).join(', ')}.` : '',
+    '',
+    'MENÚ DE UNO O VARIOS DÍAS (cada día con «# Lunes» o «# Día 1»; cada comida con «##» y sus kcal y macros; usa mis comidas):',
+    '---',
+    'tipo: plan',
+    'nombre: Menú semana 1',
+    '---',
+    '# Lunes · 2000 kcal · P 140 g · C 220 g · G 60 g',
+    `## ${p.comidas[0]?.nombre ?? 'Desayuno'} · 450 kcal · P 20 g · C 60 g · G 12 g`,
+    '- Copos de avena: 60 g',
+    '- Leche semidesnatada: 250 ml',
+    '- Plátano: 120 g',
+    `## ${p.comidas[1]?.nombre ?? 'Comida'} · 650 kcal · P 45 g · C 70 g · G 18 g`,
+    '- Pechuga de pollo: 150 g',
+    '- Arroz blanco (crudo): 70 g',
+    '- Aceite de oliva virgen extra: 10 g',
+    '# Martes · …',
     '',
     'RECETA (para varias: «tipo: recetas» y cada una empieza con «# Nombre» seguida de «raciones: 4»):',
     '---',

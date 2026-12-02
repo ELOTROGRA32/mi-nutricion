@@ -1,11 +1,14 @@
 /**
- * Importar .md (fase 2, entrega 6; P-07 Importar y P-08 Vista previa): recetas, objetivos y alimentos.
+ * Importar .md (P-07 Importar y P-08 Vista previa): planes (fase 3), recetas, objetivos y alimentos.
  * Archivo o texto pegado → lectura → emparejado con la base → vista previa → confirmar (con deshacer).
  */
 import { useState } from 'react'
 import { macrosEntrada } from '../core/dia'
 import { validarEtiqueta, type DatosEtiqueta } from '../core/etiqueta'
-import { difiereMas10, exportarRecetasMd, instruccionesChat, leerMd } from '../core/importarMd'
+import { difiereMas10, exportarRecetasMd, fechasPlan, inicioPropuesto, instruccionesChat, leerMd, planSinFecha } from '../core/importarMd'
+import { aISO, etiquetaFecha } from '../core/fechas'
+import type { ComidaReparto } from '../core/objetivos'
+import { deshacerPlan, fechasConPlan, importarPlan, kcalBase, prepararPlan, problemasPlan, type ComidaPreparada, type PlanPreparado } from '../db/importarPlan'
 import { escalar, formatoNumero, type Nutrientes } from '../core/nutricion'
 import { pesoBase, pesoRacion, por100g, totales } from '../core/recetas'
 import { compartirArchivo } from '../dispositivo/compartir'
@@ -29,23 +32,23 @@ import {
 import { leerReparto, objetivoVigente } from '../db/perfil'
 import { propuestaValida } from '../db/registroTexto'
 import { listarRecetas } from '../db/recetas'
-import { useAvisos } from '../ui/componentes'
-import { Casilla } from '../ui/formulario'
+import { HojaInferior, useAvisos } from '../ui/componentes'
+import { Campo, Casilla } from '../ui/formulario'
 import { FilaPropuesta } from './RegistroTexto'
 
 type Preparado =
+  | { tipo: 'plan'; plan: PlanPreparado }
   | { tipo: 'receta'; recetas: RecetaPreparada[] }
   | { tipo: 'objetivos'; nombre?: string; p: ObjetivosPreparados }
   | { tipo: 'alimentos'; lista: DatosEtiqueta[] }
 
 const PLACEHOLDER = `---
-tipo: receta
-nombre: Lentejas con verduras
-raciones: 4
+tipo: plan
 ---
-## Ingredientes
-- Lentejas (crudo): 300 g
-- Zanahoria: 150 g`
+# Lunes
+## Desayuno · 450 kcal · P 20 g · C 60 g · G 12 g
+- Copos de avena: 60 g
+- Leche semidesnatada: 250 ml`
 
 const macros = (n: Nutrientes) => {
   const m = macrosEntrada(n)
@@ -60,6 +63,7 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
   const [prep, setPrep] = useState<Preparado | null>(null)
   const [cargando, setCargando] = useState(false)
   const [instrucciones, setInstrucciones] = useState<string>()
+  const [hoy] = useState(() => aISO(new Date()))
   const datos = useConsulta(async () => ({ objetivo: await objetivoVigente(), reparto: await leerReparto() }), [])
 
   const leer = async (t: string) => {
@@ -72,7 +76,8 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
     }
     setCargando(true)
     try {
-      if (l.doc.tipo === 'receta') setPrep({ tipo: 'receta', recetas: await prepararRecetas(l.doc.recetas) })
+      if (l.doc.tipo === 'plan') setPrep({ tipo: 'plan', plan: await prepararPlan(l.doc.plan, l.nombre) })
+      else if (l.doc.tipo === 'receta') setPrep({ tipo: 'receta', recetas: await prepararRecetas(l.doc.recetas) })
       else if (l.doc.tipo === 'objetivos') setPrep({ tipo: 'objetivos', nombre: l.nombre, p: await prepararObjetivos(l.doc.objetivos) })
       else setPrep({ tipo: 'alimentos', lista: l.doc.alimentos })
     } finally {
@@ -99,6 +104,9 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
           </button>
           <span className="sub">Vista previa</span>
         </header>
+        {prep.tipo === 'plan' && (
+          <VistaPlan plan={prep.plan} hoy={hoy} objetivo={datos?.objetivo} reparto={datos?.reparto ?? []} alCambiar={(plan) => setPrep({ tipo: 'plan', plan })} alHecho={alCerrar} />
+        )}
         {prep.tipo === 'receta' && <VistaRecetas recetas={prep.recetas} alCambiar={(recetas) => setPrep({ tipo: 'receta', recetas })} alHecho={alCerrar} />}
         {prep.tipo === 'objetivos' && <VistaObjetivos nombre={prep.nombre} p={prep.p} actual={datos?.objetivo} alHecho={alCerrar} />}
         {prep.tipo === 'alimentos' && <VistaAlimentos lista={prep.lista} alHecho={alCerrar} />}
@@ -116,7 +124,7 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
         <span className="sub">Importar</span>
       </header>
       <h2>Importar un archivo .md</h2>
-      <p className="sub">Recetas, los objetivos de una dieta o alimentos con su etiqueta. Puedes generarlo con cualquier chat de IA, escribirlo a mano o pasar lo que te dé tu nutricionista.</p>
+      <p className="sub">Un <strong>menú</strong> de uno o varios días, recetas, los objetivos de una dieta o alimentos con su etiqueta. Puedes generarlo con cualquier chat de IA, escribirlo a mano o pasar lo que te dé tu nutricionista.</p>
       <label className="boton boton-secundario">
         📄 Elegir archivo
         <input
@@ -141,7 +149,7 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
       </button>
       <section className="tarjeta">
         <h2>¿Cómo se lo pido a un chat?</h2>
-        <p className="sub">Copia las instrucciones, pégalas en el chat y escribe al final lo que quieres («una receta de lentejas para 4», «los objetivos de esta dieta: …»). Copia su respuesta y pégala aquí.</p>
+        <p className="sub">Copia las instrucciones, pégalas en el chat y escribe al final lo que quieres («un menú de 7 días», «una receta de lentejas para 4», «los objetivos de esta dieta: …»). Copia su respuesta y pégala aquí.</p>
         <button className="boton boton-secundario" onClick={copiarInstrucciones}>
           📋 Copiar instrucciones para tu chat
         </button>
@@ -379,6 +387,158 @@ function VistaAlimentos({ lista, alHecho }: { lista: DatosEtiqueta[]; alHecho: (
   )
 }
 
+// ── Planes (IMP-01) ────────────────────────────────────────────────────────
+
+type Totales = { kcal: number; proteina: number; carbohidratos: number; grasa: number }
+const textoTotales = (t: Totales) => `${formatoNumero(t.kcal)} kcal · P ${formatoNumero(t.proteina)} · C ${formatoNumero(t.carbohidratos)} · G ${formatoNumero(t.grasa)}`
+const sumarTotales = (ts: Totales[]): Totales => ts.reduce((s, t) => ({ kcal: s.kcal + t.kcal, proteina: s.proteina + t.proteina, carbohidratos: s.carbohidratos + t.carbohidratos, grasa: s.grasa + t.grasa }), { kcal: 0, proteina: 0, carbohidratos: 0, grasa: 0 })
+/** Diferencia relativa en kcal mayor del 10 %. */
+const fuera10 = (a: number, b: number) => Math.max(a, b) > 20 && Math.abs(a - b) / Math.max(a, b) > 0.1
+
+function VistaPlan({
+  plan,
+  hoy,
+  objetivo,
+  reparto,
+  alCambiar,
+  alHecho,
+}: {
+  plan: PlanPreparado
+  hoy: string
+  objetivo?: { kcal: number; proteina: number; grasa: number; carbohidratos: number }
+  reparto: ComidaReparto[]
+  alCambiar: (p: PlanPreparado) => void
+  alHecho: () => void
+}) {
+  const { avisar } = useAvisos()
+  const [inicio, setInicio] = useState(() => inicioPropuesto(plan, hoy))
+  const [preguntar, setPreguntar] = useState<string[] | null>(null)
+  const fechas = fechasPlan(plan.dias, inicio)
+  const problemas = problemasPlan(plan)
+  const numComidas = plan.dias.reduce((n, d) => n + d.comidas.length, 0)
+  const numAlimentos = plan.dias.reduce((n, d) => n + d.comidas.reduce((m, c) => m + c.alimentos.length, 0), 0)
+
+  const cambiarComida = (dk: string, ck: string, f: (c: ComidaPreparada) => ComidaPreparada) =>
+    alCambiar({ ...plan, dias: plan.dias.map((d) => (d.clave === dk ? { ...d, comidas: d.comidas.map((c) => (c.clave === ck ? f(c) : c)) } : d)) })
+
+  const importar = async (modo: 'anadir' | 'sustituir') => {
+    setPreguntar(null)
+    const r = await importarPlan(plan, inicio, modo)
+    avisar(`Plan importado: ${r.dias === 1 ? '1 día' : `${r.dias} días`} (${r.nuevas.length} alimentos). Lo tienes en Plan y, en gris, en Hoy`, () => deshacerPlan(r))
+    alHecho()
+  }
+
+  return (
+    <>
+      <h2>
+        Plan{plan.nombre ? `: ${plan.nombre}` : ''}
+      </h2>
+      <p className="sub">
+        {plan.dias.length === 1 ? '1 día' : `${plan.dias.length} días`} · {numComidas} comidas · {numAlimentos} alimentos. Se crean como comidas <strong>planificadas</strong>: no suman hasta que las marcas con ✓.
+      </p>
+      {planSinFecha(plan) && (
+        <Campo etiqueta="Empieza el">
+          <input className="campo" type="date" value={inicio} onChange={(e) => e.target.value && setInicio(e.target.value)} aria-label="Día de inicio del plan" />
+        </Campo>
+      )}
+      <p className="pie">✅ seguro · ⚠️ falta la cantidad · ❌ sin alimento. Lo que cambies se recordará para el próximo archivo.</p>
+      {plan.dias.map((d, i) => {
+        const totalDia = sumarTotales(d.comidas.map((c) => kcalBase(c.alimentos)))
+        return (
+          <section key={d.clave} className="bloque-importado" aria-label={`Día: ${d.titulo}`}>
+            <h2>
+              {d.titulo}
+              <span className="sub"> · {etiquetaFecha(fechas[i], hoy)}</span>
+            </h2>
+            <p className="sub">
+              Con la base: {textoTotales(totalDia)}
+              {d.valores?.kcal !== undefined && ` · archivo: ${formatoNumero(d.valores.kcal)} kcal`}
+              {objetivo && ` · tu objetivo: ${formatoNumero(objetivo.kcal)} kcal`}
+            </p>
+            {objetivo && fuera10(totalDia.kcal, objetivo.kcal) && (
+              <p className="aviso">
+                Este día se sale de tu objetivo más de un 10 % ({totalDia.kcal > objetivo.kcal ? '+' : ''}
+                {formatoNumero(totalDia.kcal - objetivo.kcal)} kcal).
+              </p>
+            )}
+            {d.comidas.map((c) => {
+              const t = kcalBase(c.alimentos)
+              const pct = reparto.find((r) => r.id === c.comidaId)?.porcentaje
+              const difArchivo = c.valores?.kcal !== undefined && fuera10(c.valores.kcal, t.kcal)
+              return (
+                <div key={c.clave} className="comida-importada">
+                  <div className="comida-cabecera">
+                    <h3>{c.nombreArchivo}</h3>
+                    <select
+                      className="campo campo-corto"
+                      value={c.comidaId ?? ''}
+                      aria-label={`Comida de destino para ${c.nombreArchivo} del ${d.titulo}`}
+                      onChange={(e) => cambiarComida(d.clave, c.clave, (x) => ({ ...x, comidaId: e.target.value || undefined }))}
+                    >
+                      <option value="">Elige…</option>
+                      {reparto.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {!c.comidaId && <p className="aviso">«{c.nombreArchivo}» no es ninguna de tus comidas: elige a cuál va.</p>}
+                  <p className="sub">
+                    Con la base: {textoTotales(t)}
+                    {c.valores?.kcal !== undefined && ` · archivo: ${formatoNumero(c.valores.kcal)} kcal`}
+                    {objetivo && pct !== undefined && ` · objetivo: ${formatoNumero((objetivo.kcal * pct) / 100)} kcal`}
+                  </p>
+                  {difArchivo && <p className="aviso">⚠️ El archivo dice {formatoNumero(c.valores!.kcal!)} kcal y con la base salen {formatoNumero(t.kcal)} kcal (más de un 10 % de diferencia): revisa los alimentos.</p>}
+                  {c.alimentos.map((p) => (
+                    <FilaPropuesta
+                      key={p.clave}
+                      p={p}
+                      motivo={motivoDe(p)}
+                      alCambiar={(cambio) =>
+                        cambiarComida(d.clave, c.clave, (x) => ({
+                          ...x,
+                          alimentos: x.alimentos.map((a) => (a.clave === p.clave ? { ...a, ...cambio, estado: cambio.alimento !== undefined && cambio.alimento !== a.alimento ? 'conocido' : a.estado } : a)),
+                        }))
+                      }
+                      alQuitar={() => cambiarComida(d.clave, c.clave, (x) => ({ ...x, alimentos: x.alimentos.filter((a) => a.clave !== p.clave) }))}
+                    />
+                  ))}
+                </div>
+              )
+            })}
+          </section>
+        )
+      })}
+      {problemas.map((x) => (
+        <p key={x} className="aviso">
+          {x}
+        </p>
+      ))}
+      <button
+        className="boton"
+        disabled={problemas.length > 0}
+        onClick={async () => {
+          const ya = await fechasConPlan(fechas)
+          if (ya.length) setPreguntar(ya)
+          else await importar('anadir')
+        }}
+      >
+        {problemas.length ? 'Completa lo marcado para importar' : `Importar plan (${plan.dias.length === 1 ? '1 día' : `${plan.dias.length} días`})`}
+      </button>
+      <HojaInferior abierta={preguntar !== null} titulo={preguntar ? `${preguntar.length === 1 ? 'Ese día ya tiene' : `${preguntar.length} de esos días ya tienen`} plan` : ''} alCerrar={() => setPreguntar(null)}>
+        <p className="sub">{preguntar?.map((f) => etiquetaFecha(f, hoy)).join(', ')}. Lo que ya hayas comido no se toca.</p>
+        <button className="boton" onClick={() => importar('sustituir')}>
+          Sustituir su plan
+        </button>
+        <button className="boton boton-secundario" onClick={() => importar('anadir')}>
+          Añadir al que tienen
+        </button>
+      </HojaInferior>
+    </>
+  )
+}
+
 // ── Acceso desde Plan ──────────────────────────────────────────────────────
 
 export function TarjetaImportar({ alImportar }: { alImportar: () => void }) {
@@ -388,7 +548,7 @@ export function TarjetaImportar({ alImportar }: { alImportar: () => void }) {
     <section className="tarjeta">
       <h2>Importar y exportar</h2>
       <button className="boton boton-secundario" onClick={alImportar}>
-        📥 Importar .md (recetas, objetivos, alimentos)
+        📥 Importar .md (menú del chat, recetas, objetivos, alimentos)
       </button>
       {recetas && recetas.length > 0 && (
         <button

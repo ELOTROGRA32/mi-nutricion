@@ -54,7 +54,7 @@ export async function emparejarImportado(nombre: string, base: NutricionDB = db)
   return { alimento: r.alimento, alternativas: r.alternativas, estado: r.conocido && !amplia ? 'conocido' : 'dudoso' }
 }
 
-async function propuestaDe(l: LineaAlimentoMd, i: number, base: NutricionDB): Promise<PropuestaImportada> {
+export async function propuestaDe(l: LineaAlimentoMd, i: number, base: NutricionDB = db): Promise<PropuestaImportada> {
   const { alimento, alternativas, estado } = await emparejarImportado(l.nombre, base)
   return {
     clave: `${i}-${l.nombre}`,
@@ -72,7 +72,7 @@ async function propuestaDe(l: LineaAlimentoMd, i: number, base: NutricionDB): Pr
 }
 
 /** Equivalencias que merece la pena recordar: lo elegido cuando el nombre del archivo no es el de la base. */
-function paresARecordar(ps: PropuestaImportada[]) {
+export function paresARecordar(ps: PropuestaImportada[]) {
   return ps.filter((p) => propuestaValida(p) && p.alimento!.nombreNormalizado !== normalizar(p.nombreArchivo)).map((p) => ({ nombre: p.nombreArchivo, alimentoId: p.alimento!.id }))
 }
 
@@ -148,7 +148,7 @@ const SINONIMOS_COMIDA: Record<string, string[]> = {
   cena: ['cena'],
 }
 
-function idComida(nombre: string, reparto: ComidaReparto[]): string | undefined {
+export function idComida(nombre: string, reparto: ComidaReparto[]): string | undefined {
   const n = normalizar(nombre)
   const directa = reparto.find((c) => normalizar(c.nombre) === n || c.id === n.replace(/ /g, '_'))
   if (directa) return directa.id
