@@ -10,6 +10,9 @@ import type { Perfil } from '../core/plan'
 import { entradasDelDia, restaurarEntradas, eliminarEntradas, useConsulta } from '../db/diario'
 import { historialObjetivos, leerReparto } from '../db/perfil'
 import { copiarPlan, planPorDia, vaciarPlan } from '../db/planificadas'
+import { planParaExportar } from '../db/chat'
+import { exportarPlanMd } from '../core/chat'
+import { compartirArchivo } from '../dispositivo/compartir'
 import { HojaInferior, useAvisos } from '../ui/componentes'
 import { HojaDestino } from './AccionesDiario'
 import { FilaEntrada, HojaEditarEntrada, useMarcarComido } from './EntradaDiario'
@@ -38,6 +41,7 @@ export default function PlanDia({
   const [editando, setEditando] = useState<EntradaResumen | null>(null)
   const [copiar, setCopiar] = useState(false)
   const [pegarEn, setPegarEn] = useState<string | null>(null)
+  const [exportar, setExportar] = useState(false)
   const semana = semanaDe(fecha)
   const porDia = useConsulta(() => planPorDia(semana[0], semana[6]), [semana[0]])
   const historial = useConsulta(() => historialObjetivos(), [])
@@ -162,6 +166,12 @@ export default function PlanDia({
           </button>
         </section>
       )}
+      {(planificadas.length > 0 || Object.keys(porDia ?? {}).length > 0) && (
+        <button className="boton boton-secundario" onClick={() => setExportar(true)}>
+          📤 Exportar plan a .md…
+        </button>
+      )}
+      <HojaExportarPlan abierta={exportar} fecha={fecha} semana={semana} alCerrar={() => setExportar(false)} />
 
       {reparto && <HojaEditarEntrada e={editando} reparto={reparto} alCerrar={() => setEditando(null)} />}
       {reparto && (
@@ -193,5 +203,56 @@ export default function PlanDia({
         </button>
       </HojaInferior>
     </>
+  )
+}
+
+/** Exportar lo planificado de un día o de un rango a .md (IMP-04): se puede editar fuera y volver a importar. */
+function HojaExportarPlan({ abierta, fecha, semana, alCerrar }: { abierta: boolean; fecha: string; semana: string[]; alCerrar: () => void }) {
+  const { avisar } = useAvisos()
+  const [rango, setRango] = useState<{ desde: string; hasta: string } | null>(null)
+  const { desde, hasta } = rango ?? { desde: fecha, hasta: fecha }
+  const porDia = useConsulta(() => (desde <= hasta ? planPorDia(desde, hasta) : Promise.resolve({})), [desde, hasta])
+  const dias = Object.keys(porDia ?? {}).length
+  const cerrar = () => {
+    setRango(null)
+    alCerrar()
+  }
+  const exportarMd = async () => {
+    const md = exportarPlanMd({ nombre: desde === hasta ? `Plan del ${desde}` : `Plan del ${desde} al ${hasta}`, dias: await planParaExportar(desde, hasta) })
+    const r = await compartirArchivo(md, desde === hasta ? `plan-${desde}.md` : `plan-${desde}-a-${hasta}.md`, 'text/markdown')
+    if (r !== 'cancelado') {
+      avisar(r === 'descargado' ? 'Plan descargado' : 'Plan exportado')
+      cerrar()
+    }
+  }
+  return (
+    <HojaInferior abierta={abierta} titulo="Exportar el plan" alCerrar={cerrar}>
+      <div className="atajos-fecha">
+        <button className={`chip ${desde === fecha && hasta === fecha ? 'activo' : ''}`} onClick={() => setRango({ desde: fecha, hasta: fecha })}>
+          Este día
+        </button>
+        <button className={`chip ${desde === semana[0] && hasta === semana[6] ? 'activo' : ''}`} onClick={() => setRango({ desde: semana[0], hasta: semana[6] })}>
+          Esta semana
+        </button>
+        <button className={`chip ${desde === fecha && hasta === sumarDias(fecha, 6) ? 'activo' : ''}`} onClick={() => setRango({ desde: fecha, hasta: sumarDias(fecha, 6) })}>
+          7 días desde este
+        </button>
+      </div>
+      <label className="campo-grupo">
+        <span className="campo-etiqueta">Desde</span>
+        <input type="date" value={desde} onChange={(e) => e.target.value && setRango({ desde: e.target.value, hasta: hasta < e.target.value ? e.target.value : hasta })} />
+      </label>
+      <label className="campo-grupo">
+        <span className="campo-etiqueta">Hasta</span>
+        <input type="date" value={hasta} min={desde} onChange={(e) => e.target.value && setRango({ desde, hasta: e.target.value })} />
+      </label>
+      <p className="sub">
+        {dias ? `${plural(dias, 'día')} con plan. ` : 'No hay nada planificado en esas fechas. '}
+        El archivo lleva las kcal y los macros de cada alimento, comida y día, y se puede volver a importar tal cual (también editado por ti o por tu chat).
+      </p>
+      <button className="boton" disabled={!dias} onClick={exportarMd}>
+        Exportar {dias ? plural(dias, 'día') : ''}
+      </button>
+    </HojaInferior>
   )
 }

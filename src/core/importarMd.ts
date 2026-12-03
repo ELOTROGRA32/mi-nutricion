@@ -99,7 +99,7 @@ const FACTOR: Record<string, { u: 'g' | 'ml'; f: number }> = {
 export const aNum = (s: string) => (/^\d{1,3}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, '')): Number(s.replace(',', '.')))
 
 /** Número para el .md: sin separador de miles y con coma decimal (se vuelve a leer igual). */
-const numMd = (v: number, dec = 0) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',')
+export const numMd = (v: number, dec = 0) => String(Math.round(v * 10 ** dec) / 10 ** dec).replace('.', ',')
 
 /** Quita negritas, cursivas, código, emojis y «aprox.»; deja los espacios simples. */
 export function limpiarLinea(s: string): string {
@@ -418,7 +418,7 @@ function leerPlan(meta: Record<string, string>, lineas: string[], noEntendidas: 
 export const planSinFecha = (p: { inicio?: string; dias: { fecha?: string }[] }) => !p.inicio && p.dias.some((d) => !d.fecha)
 
 /** Día de la semana (1 = lunes … 7 = domingo) de una fecha. */
-const diaSemanaDe = (iso: string) => ((deISO(iso).getDay() + 6) % 7) + 1
+export const diaSemanaDe = (iso: string) => ((deISO(iso).getDay() + 6) % 7) + 1
 
 /**
  * Día de inicio propuesto cuando el archivo no trae fecha: si el primer día es un día de la semana,
@@ -654,13 +654,42 @@ export function exportarRecetasMd(rs: RecetaExportable[]): string {
 // ── «Copiar instrucciones para tu chat» ─────────────────────────────────────
 
 /** Texto para pegar en un chat de IA y que responda en el formato que la app importa. Sin datos personales. */
-export function instruccionesChat(p: { objetivo?: { kcal: number; proteina: number; grasa: number; carbohidratos: number }; comidas: { nombre: string; porcentaje: number }[] }): string {
+export interface DatosInstrucciones {
+  objetivo?: { kcal: number; proteina: number; grasa: number; carbohidratos: number }
+  comidas: { nombre: string; porcentaje: number }[]
+  /** Alimentos que no quieres en el menú. */
+  excluidos?: string[]
+  /** Días de partido (1 = lunes … 7 = domingo) y, si tu objetivo sube esos días, cuánto. */
+  partido?: { dias: number[]; kcalExtra?: number }
+}
+
+const NOMBRES_DIA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+
+/** «sábado», «martes y sábado», «lunes, miércoles y viernes». */
+export function listaDias(dias: number[]): string {
+  const n = [...new Set(dias)].sort((a, b) => a - b).map((d) => NOMBRES_DIA[d - 1])
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : (n[0] ?? '')
+}
+
+function lineaPartido(p: DatosInstrucciones['partido']): string {
+  if (!p?.dias.length) return ''
+  const extra =
+    p.kcalExtra && p.kcalExtra >= 50
+      ? `; esos días mi objetivo sube unas ${Math.round(p.kcalExtra / 10) * 10} kcal, sobre todo de hidratos`
+      : '; esos días pon más hidratos alrededor del partido'
+  return `Juego partido de fútbol: ${listaDias(p.dias)}${extra}.`
+}
+
+export function instruccionesChat(p: DatosInstrucciones): string {
   const o = p.objetivo
+  const excluidos = (p.excluidos ?? []).map((x) => x.trim()).filter(Boolean)
   return [
     'Responde SOLO con un bloque Markdown que siga exactamente uno de estos formatos (lo importará mi app de nutrición).',
     'Reglas: cantidades solo en g o ml (peso en crudo salvo que digas lo contrario), una línea por alimento «- Nombre: 120 g», nombres de alimentos genéricos y en español, sin tablas, sin negritas y sin texto antes ni después.',
     o ? `Mis datos: objetivo diario ${Math.round(o.kcal)} kcal · P ${Math.round(o.proteina)} g · C ${Math.round(o.carbohidratos)} g · G ${Math.round(o.grasa)} g.` : '',
     p.comidas.length ? `Mis comidas: ${p.comidas.map((c) => `${c.nombre} (${c.porcentaje} %)`).join(', ')}.` : '',
+    excluidos.length ? `No incluyas nunca: ${excluidos.join(', ')}.` : '',
+    lineaPartido(p.partido),
     '',
     'MENÚ DE UNO O VARIOS DÍAS (cada día con «# Lunes» o «# Día 1»; cada comida con «##» y sus kcal y macros; usa mis comidas):',
     '---',

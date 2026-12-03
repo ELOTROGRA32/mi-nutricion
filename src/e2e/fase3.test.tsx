@@ -2,12 +2,13 @@
 /**
  * Pruebas de extremo a extremo de la fase 3: la app entera (<App />) con la base en IndexedDB.
  * Entrega 1: planificar desde la pestaña Plan, copiar el plan a otro día y marcar ✓ en Hoy.
+ * Entrega 3: exportar el plan de esos días a .md.
  */
 import 'fake-indexeddb/auto'
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { aISO, sumarDias } from '../core/fechas'
 import type { Perfil } from '../core/plan'
@@ -17,6 +18,16 @@ import { entradasDelDia } from '../db/diario'
 import { guardarPerfil } from '../db/perfil'
 
 configure({ asyncUtilTimeout: 10000 })
+
+// Lo que se exporta se guarda aquí en vez de abrir la hoja de compartir.
+const exportados = vi.hoisted(() => [] as { contenido: string; nombre: string }[])
+vi.mock('../dispositivo/compartir', async (original) => ({
+  ...(await original<typeof import('../dispositivo/compartir')>()),
+  compartirArchivo: async (contenido: string, nombre: string) => {
+    exportados.push({ contenido, nombre })
+    return 'compartido'
+  },
+}))
 
 const HOY = aISO(new Date())
 const MANANA = sumarDias(HOY, 1)
@@ -72,6 +83,16 @@ describe('Fase 3 de extremo a extremo', () => {
     await u.click(within(hoja).getByRole('button', { name: 'Mañana' }))
     await u.click(within(hoja).getByRole('button', { name: /^Copiar el plan · Mañana/ }))
     await waitFor(async () => expect((await entradasDelDia(MANANA)).map((e) => e.estado)).toEqual(['planificada']))
+
+    // Exportar hoy y mañana a .md (se puede volver a importar).
+    await u.click(screen.getByRole('button', { name: /Exportar plan a .md/ }))
+    const exportar = screen.getByRole('dialog', { name: 'Exportar el plan' })
+    await u.click(within(exportar).getByRole('button', { name: '7 días desde este' }))
+    await u.click(await within(exportar).findByRole('button', { name: 'Exportar 2 días' }))
+    await waitFor(() => expect(exportados).toHaveLength(1))
+    expect(exportados[0].nombre).toBe(`plan-${HOY}-a-${sumarDias(HOY, 6)}.md`)
+    expect(exportados[0].contenido.match(/^# /gm)).toHaveLength(2)
+    expect(exportados[0].contenido).toMatch(/## Desayuno · \d+ kcal/)
 
     // Hoy: sale en gris con ✓; al marcarlo pasa a comido y registra el uso.
     await u.click(screen.getByRole('button', { name: /Hoy$/ }))

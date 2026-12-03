@@ -62,6 +62,31 @@ describe('Pantalla Importar', () => {
     await waitFor(async () => expect(await objetivoVigente()).toMatchObject({ kcal: 2300, origen: 'importado' }))
   })
 
+  it('para tu chat: lo que no tomas y los días de partido van en las instrucciones; el resumen, sin datos personales', async () => {
+    const u = userEvent.setup()
+    render(
+      <ProveedorAvisos>
+        <Importar alCerrar={() => {}} />
+      </ProveedorAvisos>,
+    )
+    const campo = await screen.findByLabelText(/Alimentos que no tomas/)
+    await u.type(campo, 'gambas, cilantro')
+    await u.click(screen.getByRole('button', { name: 'Partido el sábado' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Partido el sábado' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByLabelText(/Alimentos que no tomas/)).toHaveValue('gambas, cilantro')
+    // user-event pone un portapapeles de prueba.
+    await waitFor(async () => {
+      await u.click(screen.getByRole('button', { name: /Copiar instrucciones/ }))
+      const t = await navigator.clipboard.readText()
+      expect(t).toContain('No incluyas nunca: gambas, cilantro.')
+      expect(t).toContain('Juego partido de fútbol: sábado')
+    })
+    await u.click(screen.getByRole('button', { name: /Copiar resumen/ }))
+    const r = await navigator.clipboard.readText()
+    expect(r).toMatch(/^Resumen de mis últimos 14 días/)
+    expect(r).toContain('Lo que te pido:')
+  }, 60000)
+
   it('plan vacío: error claro', async () => {
     const u = userEvent.setup()
     render(

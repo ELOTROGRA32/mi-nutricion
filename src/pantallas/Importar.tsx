@@ -30,6 +30,8 @@ import {
   type RecetaPreparada,
 } from '../db/importar'
 import { leerReparto, objetivoVigente } from '../db/perfil'
+import { actualizarPreferenciasChat, datosInstrucciones, datosResumenChat, leerListaExcluidos, leerPreferenciasChat, partidosRecientes, type PreferenciasChat } from '../db/chat'
+import { resumenChat } from '../core/chat'
 import { propuestaValida } from '../db/registroTexto'
 import { listarRecetas } from '../db/recetas'
 import { HojaInferior, useAvisos } from '../ui/componentes'
@@ -85,15 +87,19 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
     }
   }
 
-  const copiarInstrucciones = async () => {
-    const t = instruccionesChat({ objetivo: datos?.objetivo, comidas: datos?.reparto ?? [] })
+  const copiar = async (t: string, aviso: string) => {
     try {
       await navigator.clipboard.writeText(t)
-      avisar('Instrucciones copiadas: pégalas en el chat y escribe al final lo que quieres')
+      setInstrucciones(undefined)
+      avisar(aviso)
     } catch {
       setInstrucciones(t)
     }
   }
+  // Los textos se preparan antes del toque: en iOS, copiar después de esperar a la base pierde el permiso.
+  const textosChat = useConsulta(async () => ({ instrucciones: instruccionesChat(await datosInstrucciones(hoy)), resumen: resumenChat(await datosResumenChat(hoy)) }), [hoy])
+  const copiarInstrucciones = () => textosChat && copiar(textosChat.instrucciones, 'Instrucciones copiadas: pégalas en el chat y escribe al final lo que quieres')
+  const copiarResumen = () => textosChat && copiar(textosChat.resumen, 'Resumen copiado: pégalo en el chat y escribe al final lo que quieres')
 
   if (prep) {
     return (
@@ -150,18 +156,72 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
       <section className="tarjeta">
         <h2>¿Cómo se lo pido a un chat?</h2>
         <p className="sub">Copia las instrucciones, pégalas en el chat y escribe al final lo que quieres («un menú de 7 días», «una receta de lentejas para 4», «los objetivos de esta dieta: …»). Copia su respuesta y pégala aquí.</p>
-        <button className="boton boton-secundario" onClick={copiarInstrucciones}>
+        <button className="boton boton-secundario" disabled={!textosChat} onClick={copiarInstrucciones}>
           📋 Copiar instrucciones para tu chat
+        </button>
+        <button className="boton boton-secundario" disabled={!textosChat} onClick={copiarResumen}>
+          📊 Copiar resumen para tu chat
         </button>
         {instrucciones && (
           <>
             <p className="pie">No se ha podido copiar solo: selecciona el texto y cópialo.</p>
-            <textarea className="texto" rows={8} readOnly value={instrucciones} aria-label="Instrucciones para tu chat" />
+            <textarea className="texto" rows={8} readOnly value={instrucciones} aria-label="Texto para tu chat" />
           </>
         )}
-        <p className="pie">Las instrucciones incluyen tu objetivo y tus comidas, nada más (ni nombre ni fecha de nacimiento).</p>
+        <p className="pie">
+          Las instrucciones llevan tu objetivo, tus comidas, lo que no tomas y tus días de partido. El resumen, tus medias de los últimos 14 días (comida, peso, entreno y pasos) para pedirle
+          que revise cómo vas. Ninguno lleva tu nombre ni tu fecha de nacimiento.
+        </p>
       </section>
+      <PreferenciasParaChat hoy={hoy} />
     </main>
+  )
+}
+
+const DIAS_SEMANA = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+const DIAS_LARGOS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+
+/** Lo que no tomas y tus días de partido: van en las instrucciones (y luego en el generador de menús). */
+function PreferenciasParaChat({ hoy }: { hoy: string }) {
+  const { avisar } = useAvisos()
+  const [version, setVersion] = useState(0)
+  const datos = useConsulta(async () => ({ prefs: await leerPreferenciasChat(), partidos: await partidosRecientes(hoy) }), [version])
+  const [excluidos, setExcluidos] = useState<string | null>(null)
+  if (!datos) return null
+  const dias = datos.prefs.diasPartido ?? datos.partidos.detectados
+  const guardar = async (cambios: Partial<PreferenciasChat>) => {
+    await actualizarPreferenciasChat(cambios)
+    setVersion((v) => v + 1)
+  }
+  const alternarDia = (d: number) => guardar({ diasPartido: dias.includes(d) ? dias.filter((x) => x !== d) : [...dias, d] })
+  const texto = excluidos ?? datos.prefs.excluidos.join(', ')
+  return (
+    <section className="tarjeta">
+      <h2>Para tu chat</h2>
+      <Campo etiqueta="Alimentos que no tomas" ayuda="Separados por comas. El chat no los pondrá en tus menús.">
+        <input
+          type="text"
+          value={texto}
+          placeholder="gambas, cilantro…"
+          onChange={(e) => setExcluidos(e.target.value)}
+          onBlur={async () => {
+            if (excluidos === null) return
+            await guardar({ excluidos: leerListaExcluidos(excluidos) })
+            setExcluidos(null)
+            avisar('Guardado')
+          }}
+        />
+      </Campo>
+      <Campo etiqueta="Días de partido" grupo ayuda={datos.prefs.diasPartido ? 'Elegidos por ti.' : datos.partidos.detectados.length ? 'Sacados de tus partidos de las últimas 8 semanas.' : 'Sin partidos repetidos en las últimas 8 semanas: márcalos si quieres.'}>
+        <div className="atajos-fecha">
+          {DIAS_SEMANA.map((l, i) => (
+            <button key={l} className={`chip ${dias.includes(i + 1) ? 'activo' : ''}`} aria-pressed={dias.includes(i + 1)} aria-label={`Partido el ${DIAS_LARGOS[i]}`} onClick={() => alternarDia(i + 1)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </Campo>
+    </section>
   )
 }
 
