@@ -76,6 +76,18 @@ export type DocumentoMd =
   | { tipo: 'receta'; recetas: RecetaMd[] }
   | { tipo: 'objetivos'; objetivos: ObjetivosMd }
   | { tipo: 'alimentos'; alimentos: DatosEtiqueta[] }
+  | { tipo: 'lista'; lista: ElementoListaMd[] }
+
+/** Un elemento de una lista de la compra: «- [x] Plátanos: 1200 g» bajo «## Frutería». */
+export interface ElementoListaMd {
+  nombre: string
+  seccion?: string
+  cantidad?: number
+  unidad?: 'g' | 'ml'
+  /** Cantidad escrita que no son g ni ml («2 paquetes»). */
+  nota?: string
+  hecho: boolean
+}
 
 export interface LecturaMd {
   doc?: DocumentoMd
@@ -571,6 +583,35 @@ function leerAlimentos(meta: Record<string, string>, lineas: string[], noEntendi
   return lista
 }
 
+// ── Listas de la compra (IMP-03) ──────────────────────────────────────────
+
+function leerLista(lineas: string[]): ElementoListaMd[] {
+  const r: ElementoListaMd[] = []
+  let seccion: string | undefined
+  for (const bruta of lineas) {
+    const crudo = bruta.trim()
+    const h = crudo.match(/^#{1,6}\s+(.+)$/)
+    if (h) {
+      seccion = limpiarLinea(h[1]).replace(/[:\s]+$/, '') || undefined
+      continue
+    }
+    const tabla = filaTabla(crudo)
+    if (tabla === null) continue
+    const m = limpiarLinea(tabla ?? crudo).match(/^(?:[-*•+]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.+)$/)
+    if (!m) continue
+    const hecho = m[1]?.toLowerCase() === 'x'
+    const texto = partirValores(m[2]).base
+    const l = leerLineaAlimento(texto)
+    const base = { ...(seccion ? { seccion } : {}), hecho }
+    if (l?.cantidad !== undefined && l.unidad) r.push({ nombre: l.nombre, cantidad: l.cantidad, unidad: l.unidad, ...base })
+    else {
+      const dp = texto.match(/^(.+?)\s*:\s*(.+)$/)
+      r.push({ nombre: (dp ? dp[1] : texto).trim(), ...(dp ? { nota: dp[2].trim() } : {}), ...base })
+    }
+  }
+  return r.filter((e) => e.nombre)
+}
+
 // ── Entrada principal ──────────────────────────────────────────────────────
 
 export function leerMd(texto: string): LecturaMd {
@@ -580,7 +621,11 @@ export function leerMd(texto: string): LecturaMd {
   const tipo = (meta.tipo ? TIPOS[normalizar(meta.tipo)] : undefined) ?? adivinarTipo(lineas)
   const nombre = meta.nombre
   if (!tipo) return { noEntendidas, nombre, error: 'No sé qué tipo de archivo es. Añade una cabecera con «tipo: plan», «tipo: receta», «tipo: objetivos» o «tipo: alimentos».' }
-  if (tipo === 'lista') return { noEntendidas, nombre, error: 'Importar listas de la compra llega en una próxima versión. Por ahora: planes, recetas, objetivos y alimentos.' }
+  if (tipo === 'lista') {
+    const lista = leerLista(lineas)
+    if (!lista.length) return { noEntendidas, nombre, error: 'No he encontrado ningún elemento («- Plátanos: 1200 g», uno por línea).' }
+    return { doc: { tipo, lista }, nombre, noEntendidas }
+  }
   if (tipo === 'plan') {
     const plan = leerPlan(meta, lineas, noEntendidas)
     if (!plan.dias.length) return { noEntendidas, nombre, error: 'No he encontrado ninguna comida con alimentos («## Desayuno» seguido de «- Alimento: 60 g»).' }
@@ -732,6 +777,16 @@ export function instruccionesChat(p: DatosInstrucciones): string {
     '- fibra: 30 g',
     '## Reparto',
     ...(p.comidas.length ? p.comidas : [{ nombre: 'Desayuno', porcentaje: 25 }, { nombre: 'Comida', porcentaje: 35 }, { nombre: 'Merienda', porcentaje: 10 }, { nombre: 'Cena', porcentaje: 30 }]).map((c) => `- ${c.nombre}: ${c.porcentaje} %`),
+    '',
+    'LISTA DE LA COMPRA (por secciones del súper):',
+    '---',
+    'tipo: lista',
+    'nombre: Compra semana 1',
+    '---',
+    '## Frutería',
+    '- Plátanos: 1200 g',
+    '## Despensa',
+    '- Copos de avena: 500 g',
     '',
     'ALIMENTOS (valores de la etiqueta por 100 g o 100 ml; carbohidratos sin la fibra):',
     '---',

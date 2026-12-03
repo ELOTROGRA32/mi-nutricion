@@ -219,7 +219,7 @@ function HojaExportarPlan({ abierta, fecha, semana, alCerrar }: { abierta: boole
   }
   const exportarMd = async () => {
     const md = exportarPlanMd({ nombre: desde === hasta ? `Plan del ${desde}` : `Plan del ${desde} al ${hasta}`, dias: await planParaExportar(desde, hasta) })
-    const r = await compartirArchivo(md, desde === hasta ? `plan-${desde}.md` : `plan-${desde}-a-${hasta}.md`, 'text/markdown')
+    const r = await compartirArchivo(md, desde === hasta ? `plan-${desde}.md` : `plan-${desde}-a-${hasta}.md`, 'text/plain')
     if (r !== 'cancelado') {
       avisar(r === 'descargado' ? 'Plan descargado' : 'Plan exportado')
       cerrar()

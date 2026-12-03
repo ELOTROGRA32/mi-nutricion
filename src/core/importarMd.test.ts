@@ -76,8 +76,8 @@ describe('Recetas', () => {
     expect(noEntendidas).toEqual(['- Sal al gusto'])
     expect(r.pasos).toBe('1. Cocer la pasta.')
   })
-  it('lista: todavía no; plan vacío o sin tipo reconocible: error claro', () => {
-    expect(leerMd('---\ntipo: lista\n---\n- Pan: 1 g').error).toMatch(/próxima versión/)
+  it('lista vacía, plan vacío o sin tipo reconocible: error claro', () => {
+    expect(leerMd('---\ntipo: lista\n---\nSolo texto').error).toMatch(/ningún elemento/)
     expect(leerMd('---\ntipo: plan\n---\n# Lunes').error).toMatch(/ninguna comida/)
     expect(leerMd('hola que tal').error).toMatch(/tipo: receta/)
     expect(leerMd('   ').error).toMatch(/vacío/)

@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { macrosEntrada } from '../core/dia'
 import { validarEtiqueta, type DatosEtiqueta } from '../core/etiqueta'
-import { difiereMas10, exportarRecetasMd, fechasPlan, inicioPropuesto, instruccionesChat, leerMd, planSinFecha } from '../core/importarMd'
+import { type ElementoListaMd, difiereMas10, exportarRecetasMd, fechasPlan, inicioPropuesto, instruccionesChat, leerMd, planSinFecha } from '../core/importarMd'
 import { aISO, etiquetaFecha } from '../core/fechas'
 import type { ComidaReparto } from '../core/objetivos'
 import { deshacerPlan, fechasConPlan, importarPlan, kcalBase, prepararPlan, problemasPlan, type ComidaPreparada, type PlanPreparado } from '../db/importarPlan'
@@ -32,6 +32,7 @@ import {
 import { leerReparto, objetivoVigente } from '../db/perfil'
 import { actualizarPreferenciasChat, datosInstrucciones, datosResumenChat, leerListaExcluidos, leerPreferenciasChat, partidosRecientes, type PreferenciasChat } from '../db/chat'
 import { resumenChat } from '../core/chat'
+import { importarLista, restaurarEstadoLista } from '../db/compra'
 import { propuestaValida } from '../db/registroTexto'
 import { listarRecetas } from '../db/recetas'
 import { HojaInferior, useAvisos } from '../ui/componentes'
@@ -43,6 +44,7 @@ type Preparado =
   | { tipo: 'receta'; recetas: RecetaPreparada[] }
   | { tipo: 'objetivos'; nombre?: string; p: ObjetivosPreparados }
   | { tipo: 'alimentos'; lista: DatosEtiqueta[] }
+  | { tipo: 'lista'; nombre?: string; elementos: ElementoListaMd[] }
 
 const PLACEHOLDER = `---
 tipo: plan
@@ -57,7 +59,7 @@ const macros = (n: Nutrientes) => {
   return `${formatoNumero(m.kcal)} kcal · P ${formatoNumero(m.proteina)} · C ${formatoNumero(m.carbohidratos)} · G ${formatoNumero(m.grasa)}`
 }
 
-export default function Importar({ alCerrar }: { alCerrar: () => void }) {
+export default function Importar({ alCerrar, alListaImportada }: { alCerrar: () => void; /** Tras importar una lista de la compra (para ir a verla). */ alListaImportada?: () => void }) {
   const { avisar } = useAvisos()
   const [texto, setTexto] = useState('')
   const [error, setError] = useState<string>()
@@ -81,6 +83,7 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
       if (l.doc.tipo === 'plan') setPrep({ tipo: 'plan', plan: await prepararPlan(l.doc.plan, l.nombre) })
       else if (l.doc.tipo === 'receta') setPrep({ tipo: 'receta', recetas: await prepararRecetas(l.doc.recetas) })
       else if (l.doc.tipo === 'objetivos') setPrep({ tipo: 'objetivos', nombre: l.nombre, p: await prepararObjetivos(l.doc.objetivos) })
+      else if (l.doc.tipo === 'lista') setPrep({ tipo: 'lista', nombre: l.nombre, elementos: l.doc.lista })
       else setPrep({ tipo: 'alimentos', lista: l.doc.alimentos })
     } finally {
       setCargando(false)
@@ -116,6 +119,7 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
         {prep.tipo === 'receta' && <VistaRecetas recetas={prep.recetas} alCambiar={(recetas) => setPrep({ tipo: 'receta', recetas })} alHecho={alCerrar} />}
         {prep.tipo === 'objetivos' && <VistaObjetivos nombre={prep.nombre} p={prep.p} actual={datos?.objetivo} alHecho={alCerrar} />}
         {prep.tipo === 'alimentos' && <VistaAlimentos lista={prep.lista} alHecho={alCerrar} />}
+        {prep.tipo === 'lista' && <VistaLista nombre={prep.nombre} elementos={prep.elementos} alHecho={alListaImportada ?? alCerrar} />}
         <LineasNoEntendidas lineas={noEntendidas} />
       </main>
     )
@@ -130,7 +134,7 @@ export default function Importar({ alCerrar }: { alCerrar: () => void }) {
         <span className="sub">Importar</span>
       </header>
       <h2>Importar un archivo .md</h2>
-      <p className="sub">Un <strong>menú</strong> de uno o varios días, recetas, los objetivos de una dieta o alimentos con su etiqueta. Puedes generarlo con cualquier chat de IA, escribirlo a mano o pasar lo que te dé tu nutricionista.</p>
+      <p className="sub">Un <strong>menú</strong> de uno o varios días, recetas, los objetivos de una dieta, alimentos con su etiqueta o una lista de la compra. Puedes generarlo con cualquier chat de IA, escribirlo a mano o pasar lo que te dé tu nutricionista.</p>
       <label className="boton boton-secundario">
         📄 Elegir archivo
         <input
@@ -407,6 +411,62 @@ function VistaObjetivos({ nombre, p, actual, alHecho }: { nombre?: string; p: Ob
 
 // ── Alimentos ──────────────────────────────────────────────────────────────
 
+// ── Lista de la compra ─────────────────────────────────────────────────────
+
+function VistaLista({ nombre, elementos, alHecho }: { nombre?: string; elementos: ElementoListaMd[]; alHecho: () => void }) {
+  const { avisar } = useAvisos()
+  const [quitados, setQuitados] = useState<Set<number>>(new Set())
+  const quedan = elementos.filter((_, i) => !quitados.has(i))
+  const secciones = [...new Set(elementos.map((e) => e.seccion ?? 'Sin sección (la pone la app)'))]
+  return (
+    <>
+      <h2>Lista: {nombre ?? 'sin nombre'}</h2>
+      <p className="sub">Se añade a tu lista de la compra como elementos sueltos, junto a lo que sale de tu plan. Lo marcado con [x] entra como comprado.</p>
+      {secciones.map((sec) => (
+        <section key={sec} className="tarjeta">
+          <h2>{sec}</h2>
+          <ul className="lista-compra">
+            {elementos.map((e, i) =>
+              (e.seccion ?? 'Sin sección (la pone la app)') !== sec ? null : (
+                <li key={i} className={quitados.has(i) ? 'hecho' : ''}>
+                  <span>
+                    {e.hecho ? '☑ ' : '☐ '}
+                    {e.nombre}
+                    {e.cantidad !== undefined ? ` · ${formatoNumero(e.cantidad)} ${e.unidad}` : e.nota ? ` · ${e.nota}` : ''}
+                  </span>
+                  <button
+                    className="enlace"
+                    aria-label={`${quitados.has(i) ? 'Volver a poner' : 'Quitar'} ${e.nombre}`}
+                    onClick={() => setQuitados((q) => {
+                      const n = new Set(q)
+                      if (n.has(i)) n.delete(i)
+                      else n.add(i)
+                      return n
+                    })}
+                  >
+                    {quitados.has(i) ? 'Volver a poner' : '✕'}
+                  </button>
+                </li>
+              ),
+            )}
+          </ul>
+        </section>
+      ))}
+      <button
+        className="boton"
+        disabled={!quedan.length}
+        onClick={async () => {
+          const r = await importarLista(quedan)
+          avisar(`${r.anadidos} añadido${r.anadidos === 1 ? '' : 's'} a tu lista de la compra`, () => restaurarEstadoLista(r.anterior))
+          alHecho()
+        }}
+      >
+        Añadir {quedan.length} a la lista de la compra
+      </button>
+    </>
+  )
+}
+
 function VistaAlimentos({ lista, alHecho }: { lista: DatosEtiqueta[]; alHecho: () => void }) {
   const { avisar } = useAvisos()
   const validos = lista.filter((a) => erroresAlimento(a).length === 0)
@@ -608,7 +668,7 @@ export function TarjetaImportar({ alImportar }: { alImportar: () => void }) {
     <section className="tarjeta">
       <h2>Importar y exportar</h2>
       <button className="boton boton-secundario" onClick={alImportar}>
-        📥 Importar .md (menú del chat, recetas, objetivos, alimentos)
+        📥 Importar .md (menú del chat, recetas, objetivos, alimentos, lista)
       </button>
       {recetas && recetas.length > 0 && (
         <button

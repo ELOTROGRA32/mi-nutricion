@@ -29,3 +29,21 @@ export function nombreArchivo(titulo: string, extension: string): string {
     .replace(/^-|-$/g, '')
   return `${base || 'archivo'}.${extension}`
 }
+
+/** Compartir un texto (hoja de compartir de iOS) o, si no se puede, copiarlo al portapapeles. */
+export async function compartirTexto(texto: string, titulo: string): Promise<'compartido' | 'copiado' | 'cancelado' | 'error'> {
+  if (navigator.share) {
+    try {
+      await navigator.share({ text: texto, title: titulo })
+      return 'compartido'
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'cancelado'
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(texto)
+    return 'copiado'
+  } catch {
+    return 'error'
+  }
+}

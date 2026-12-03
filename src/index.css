@@ -1806,3 +1806,55 @@ select.campo {
   min-width: 8rem;
   padding: 6px 8px;
 }
+
+/* Lista de la compra (fase 3, entrega 4) */
+.lista-compra {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lista-compra li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--borde);
+}
+.lista-compra li:first-child {
+  border-top: none;
+}
+.lista-compra li > span,
+.lista-compra .casilla {
+  flex: 1;
+  border-top: none;
+  padding: 10px 0;
+}
+.lista-compra li .enlace {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+}
+.lista-compra li.hecho > span,
+.lista-compra li.hecho .casilla > span {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.aviso-texto {
+  color: var(--aviso);
+}
+.fila-fechas {
+  display: flex;
+  gap: 12px;
+}
+.fila-fechas .campo-grupo {
+  flex: 1;
+}
+.anadir-suelto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.anadir-suelto input[type='text']:first-child {
+  flex: 1 1 100%;
+}
+.anadir-suelto select {
+  flex: 1;
+}
