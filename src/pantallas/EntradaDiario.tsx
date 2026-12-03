@@ -2,7 +2,8 @@
  * Fila de un alimento del diario:
  * - deslizar a la izquierda → Eliminar (con Deshacer);
  * - tocar → editar;
- * - mantener pulsado → selección múltiple (entrega 5).
+ * - mantener pulsado → selección múltiple (entrega 5);
+ * - en la hoja, «Cambiar» → sustituciones (P-17, fase 3 entrega 5).
  */
 import { useEffect, useRef, useState } from 'react'
 import { macrosEntrada, type EntradaResumen } from '../core/dia'
@@ -13,6 +14,7 @@ import { HojaInferior, useAvisos } from '../ui/componentes'
 import { desglosarEntrada, deshacerDesglose } from '../db/recetas'
 import { aNumero, Segmentado } from '../ui/formulario'
 import { desmarcarComidas, marcarComidas } from '../db/planificadas'
+import { Sustituciones } from './Sustituciones'
 
 /** ✓ Comido (con deshacer) para lo planificado. */
 export function useMarcarComido() {
@@ -181,8 +183,10 @@ export function HojaEditarEntrada({ e, reparto, alCerrar }: { e: EntradaResumen 
   const [texto, setTexto] = useState('')
   const [comidaId, setComidaId] = useState('')
   const [abiertaPara, setAbiertaPara] = useState<string>()
+  const [cambiando, setCambiando] = useState(false)
   if (e && abiertaPara !== e.id) {
     setAbiertaPara(e.id)
+    setCambiando(false)
     setTexto(String(redondearGramos(e.cantidad)).replace('.', ','))
     setComidaId(e.comidaId)
   }
@@ -196,7 +200,8 @@ export function HojaEditarEntrada({ e, reparto, alCerrar }: { e: EntradaResumen 
 
   return (
     <HojaInferior abierta={e !== null} titulo={e?.nombre} alCerrar={cerrar}>
-      {e && (
+      {e && cambiando && <Sustituciones e={e} alVolver={() => setCambiando(false)} alHecho={cerrar} />}
+      {e && !cambiando && (
         <>
           {manual ? (
             <p className="sub">Registro rápido · {formatoNumero(macrosEntrada(e.nutrientes).kcal)} kcal</p>
@@ -239,6 +244,11 @@ export function HojaEditarEntrada({ e, reparto, alCerrar }: { e: EntradaResumen 
                 ✓ Marcar como comido
               </button>
             </>
+          )}
+          {!manual && e.alimentoId && (
+            <button className="boton boton-secundario" onClick={() => setCambiando(true)}>
+              {e.estado === 'planificada' ? '🔄 Cambiar por otro alimento' : '🔄 Alternativas para la próxima vez'}
+            </button>
           )}
           {e.alimentoId?.startsWith('receta-') && (
             <button
